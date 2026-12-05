@@ -8,3 +8,8 @@ Eu usei o claude code sonnet 5.5 para os seguintes prompts:
 - Se as bibliotecas sao escolha minha eh escolher uma versao que vai ser compativel de acordo com o codigo e estou dentro das regras nao eh?
 - Me esforcei para caramba e foi muito dificil de escrever o documento de planejamento completo no molde que foi pedido, pode analisar. Tambem gerei as imagens .png e escalidraw e registrei as decisoes consideradas
 - Eu vou criar os arquivos de IA com o que conversamos aqui e fazer o commit me fale como ambos devem ser para eu criar de acordo com a regra
+
+
+## Dia 05/12/2026
+eu usei o claude code sonnet para os seguintes prompts:
+- Eu implementei os estagios e fase local, pode fazer a analise

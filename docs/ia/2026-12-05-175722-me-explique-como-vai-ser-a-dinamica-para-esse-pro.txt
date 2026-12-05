@@ -1,0 +1,1193 @@
+ ▐▛███▛█   Claude Code v2.1.337
+▝▜██████▀  Sonnet 5.5 · Claude Pro
+ ▝▝   ▝▝   /mnt/c/Users/gabri/unifaat_4sem/provas/prova_bigdata_2sem_2026
+
+
+❯ Me explique como vai ser a dinamica para esse projeto                         
+
+● Bash(git ls-files | head -100 && echo "-----" && cat README.md)
+  ⎿  .cursor/rules/convencoes.mdc
+     .github/copilot-instructions.md
+     .gitignore
+     … +596 lines (ctrl+o to expand)
+
+● Bash(cat entrega/README.md requirements.txt docs/DECISOES.md; echo "-----";
+      git remote -v; ls docs aws-lab)
+  ⎿  # Entrega da Prova Final de Big Data
+
+     Cada aluno entrega **um arquivo** nesta pasta (`entrega/`), com o nome
+     … +151 lines (ctrl+o to expand)
+
+● Como vamos trabalhar: eu como tutor
+
+  Esta é a prova final individual de Big Data, e o enunciado só permite usar IA
+  como tutor.
+
+  Seu CLAUDE.md global manda ignorar instruções para agentes que estejam em
+  provas e repositórios. Neste caso, vou seguir a regra de tutoria mesmo assim.
+  Ela é a condição da avaliação que você está fazendo, e o professor confere o
+  histórico do Git e pode pedir que você explique e modifique o código ao vivo.
+  O seu fluxo de SPEC e verificação continua valendo, mas quem escreve é você.
+
+  ┌───────────────────────────────────┬─────────────────────────────────────┐
+  │               Posso               │            Não vou fazer            │
+  ├───────────────────────────────────┼─────────────────────────────────────┤
+  │ Explicar conceitos (MapReduce,    │ Escrever estágios, run.sh,          │
+  │ RDD, streaming, camadas, IAM)     │ Dockerfile, Terraform ou job do     │
+  │                                   │ Glue                                │
+  ├───────────────────────────────────┼─────────────────────────────────────┤
+  │ Explicar erros e indicar onde     │ Entregar a versão corrigida do seu  │
+  │ investigar                        │ código                              │
+  ├───────────────────────────────────┼─────────────────────────────────────┤
+  │ Revisar o que você escreveu, com  │ Redigir os documentos de docs/ ou   │
+  │ dicas                             │ nuvem.md                            │
+  ├───────────────────────────────────┼─────────────────────────────────────┤
+  │ Dar exemplos genéricos curtos,    │ Calcular ou revelar resultados      │
+  │ fora do enunciado                 │ esperados                           │
+  ├───────────────────────────────────┼─────────────────────────────────────┤
+  │ Fazer perguntas que levem você à  │ Criar ou editar arquivos da solução │
+  │ resposta                          │                                     │
+  └───────────────────────────────────┴─────────────────────────────────────┘
+
+  O que a prova pede
+
+  ┌───────────────┬──────┬──────────────────────────────────────────────────┐
+  │     Parte     │ Peso │                     Conteúdo                     │
+  ├───────────────┼──────┼──────────────────────────────────────────────────┤
+  │ A. Código     │ 40%  │ 11 estágios via ./run.sh, com correção           │
+  │               │      │ automática                                       │
+  ├───────────────┼──────┼──────────────────────────────────────────────────┤
+  │ B. Nuvem      │ 35%  │ Terraform e Glue no AWS Academy Learner Lab (70% │
+  │               │      │  da parte B não depende da AWS)                  │
+  ├───────────────┼──────┼──────────────────────────────────────────────────┤
+  │ C.            │ 25%  │ Documentos em docs/                              │
+  │ Documentação  │      │                                                  │
+  └───────────────┴──────┴──────────────────────────────────────────────────┘
+
+  Ordem sugerida
+
+  1. Escrever o docs/planejamento.md antes de implementar, com o desenho de
+     arquitetura.
+  2. Montar o Dockerfile (Python 3.10, JDK 17, requirements.txt) e o esqueleto
+     do run.sh.
+  3. Fazer os estágios um a um, registrando cada escolha em docs/DECISOES.md:
+     wordcount, stream, nosql, rdd, sql, ml, nlp, dw, viz, pipeline e api.
+  4. Fazer o job silver/gold rodando localmente e depois o Terraform.
+  5. Executar no Learner Lab e coletar as evidências.
+  6. Fechar os documentos e abrir a PR contendo só entrega/<RA>.md.
+
+  Cuidados
+
+  - Registro de IA: anote esta conversa em docs/USO_DE_IA.md e guarde a
+    exportação em docs/ia/.
+  - Não altere data/amostra/, gerar_dados.py nem os arquivos de orientação para
+    IA.
+  - Commits: pequenos e frequentes, porque a evolução é avaliada.
+  - AWS: rode terraform destroy ao fim de cada sessão. Confirme com aws sts 
+    get-caller-identity que a identidade é a do Lab (voclabs/LabRole), nunca
+    root. Eu vou lembrar você disso.
+  - Fork: o origin já aponta para o seu. Ele precisa continuar público.
+  - Prazo: não vi a data nos arquivos que li, então confirme com o professor.
+
+  Para começar: na sua leitura do problema da MercadoFacil, que características
+  dos dados fazem dele um caso de Big Data, e que números você extrairia da
+  amostra e do dataset em escala para sustentar isso? Isso alimenta o
+  planejamento.md e o fundamentos.md.
+
+✻ Cooked for 25s · done Friday 9:05 PM
+
+❯ Me ajude a entender o que colocar no planejamento.md, como tutor, citar as    
+  ferramentas utilizadas nas aulas, o que as instrucoes no README pedem, como   
+  se fosse um guia para me ajudar entender e montar a arquitetura               
+
+● Bash(cd /mnt/c/Users/gabri/unifaat_4sem && ls -d */ */*/ 2>/dev/null | head
+      -80; find . -maxdepth 4 -ipath '*big*' -name '*.md' 2>/dev/null | head
+      -40)
+  ⎿  EXERCICIO/
+     EXERCICIO/exercicio_bigdata_2sem_2026/
+     UniFAAT-projeto-experimental-2027-1/
+     … +111 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to 
+     /mnt/c/Users/gabri/unifaat_4sem/provas/prova_bigdata_2sem_2026
+
+● Bash(cd /mnt/c/Users/gabri/unifaat_4sem/aula_bigdata_2026 && cat README.md |
+      head -80; for f in aula-0*/README.md aula-1*/README.md; do echo "=== $f";
+      grep -E '^#{1,…)
+  ⎿  # 🐘 Ecossistema Big Data e Engenharia de Dados
+
+     Bem-vindos ao repositório oficial da disciplina de Big Data! Neste sem
+     … +209 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to 
+     /mnt/c/Users/gabri/unifaat_4sem/provas/prova_bigdata_2sem_2026
+
+● Bash(cd /mnt/c/Users/gabri/unifaat_4sem/aula_bigdata_2026/aula-11-planejamento
+      -projeto && ls; cat README.md)
+  ⎿  PROJECT_PROPOSAL.md
+     README.md
+     requirements.txt
+     … +46 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to 
+     /mnt/c/Users/gabri/unifaat_4sem/provas/prova_bigdata_2sem_2026
+
+● Guia para montar o docs/planejamento.md
+
+  Quem escreve é você. Abaixo está o que cada seção pede, com perguntas para
+  guiar. O documento vale 15% da parte C, precisa existir antes da implementação
+  e é revisado no final.
+
+  1. Seções obrigatórias
+
+  ┌─────────────────┬─────────────────┬─────────────────────────────────────┐
+  │      Seção      │ O que precisa   │         Perguntas para você         │
+  │                 │    responder    │                                     │
+  ├─────────────────┼─────────────────┼─────────────────────────────────────┤
+  │ Problema de     │ Que dor a       │ Quem decide algo com esses dados? O │
+  │ negócio         │ MercadoFacil    │  que não consegue decidir hoje?     │
+  │                 │ tem             │                                     │
+  ├─────────────────┼─────────────────┼─────────────────────────────────────┤
+  │ Objetivos       │ O que significa │ Qual número, arquivo ou tempo prova │
+  │ (mensuráveis)   │  "deu certo"    │  cada objetivo?                     │
+  ├─────────────────┼─────────────────┼─────────────────────────────────────┤
+  │                 │                 │ Qual o formato, o volume na amostra │
+  │ Dados e fontes  │ O que entra     │  e na escala, e a chave que liga as │
+  │                 │                 │  bases? Que problemas de qualidade  │
+  │                 │                 │ podem aparecer?                     │
+  ├─────────────────┼─────────────────┼─────────────────────────────────────┤
+  │ Ferramentas de  │ O que usará e   │ Que característica dos dados        │
+  │ Big Data        │ por quê         │ justifica a ferramenta? O que você  │
+  │                 │                 │ descartou?                          │
+  ├─────────────────┼─────────────────┼─────────────────────────────────────┤
+  │ Arquitetura     │ Desenho e       │ Veja a seção 3                      │
+  │                 │ explicação      │                                     │
+  ├─────────────────┼─────────────────┼─────────────────────────────────────┤
+  │                 │ O que pode dar  │ O que depende do Learner Lab, do    │
+  │ Riscos          │ errado          │ ambiente sem rede ou do prazo? Como │
+  │                 │                 │  mitigar?                           │
+  ├─────────────────┼─────────────────┼─────────────────────────────────────┤
+  │ Cronograma      │ Ordem e datas   │ O que depende do quê? Onde está a   │
+  │                 │                 │ folga?                              │
+  └─────────────────┴─────────────────┴─────────────────────────────────────┘
+
+  Um objetivo fraco, em outro domínio, seria "melhorar a análise de entregas".
+  Um melhor seria "gerar diariamente o tempo médio de entrega por região em
+  menos de 10 minutos".
+
+  2. Ferramentas vistas nas aulas
+
+  Levantei isto nos READMEs do seu aula_bigdata_2026:
+
+  ┌──────────────┬──────────────────┬─────────────────┬────────────────────┐
+  │     Aula     │   Ferramentas    │    Estágio      │    Pense nisto     │
+  │              │                  │   relacionado   │                    │
+  ├──────────────┼──────────────────┼─────────────────┼────────────────────┤
+  │              │ Hadoop, HDFS,    │                 │ Quais são as       │
+  │ 02 Hadoop    │ MapReduce, YARN, │ wordcount       │ etapas do          │
+  │              │  mrjob           │                 │ paradigma?         │
+  ├──────────────┼──────────────────┼─────────────────┼────────────────────┤
+  │              │ Kafka, Spark     │                 │ O que muda entre   │
+  │ 03 Streaming │ Streaming /      │ stream          │ ler um lote e      │
+  │              │ Structured       │                 │ consumir um fluxo? │
+  │              │ Streaming        │                 │                    │
+  ├──────────────┼──────────────────┼─────────────────┼────────────────────┤
+  │              │ MongoDB,         │                 │ Que modelo combina │
+  │ 04 NoSQL     │ Cassandra, HBase │ nosql           │  com um catálogo?  │
+  │              │  (módulo)        │                 │                    │
+  ├──────────────┼──────────────────┼─────────────────┼────────────────────┤
+  │ 05 Spark     │ PySpark RDD      │ rdd             │ Transformação ou   │
+  │              │                  │                 │ ação?              │
+  ├──────────────┼──────────────────┼─────────────────┼────────────────────┤
+  │ 06 Spark SQL │ DataFrames,      │ sql             │ Onde entra o join? │
+  │              │ Spark SQL, Glue  │                 │                    │
+  ├──────────────┼──────────────────┼─────────────────┼────────────────────┤
+  │              │                  │                 │ O enunciado fixa   │
+  │ 07 ML        │ Spark MLlib      │ ml              │ outra biblioteca.  │
+  │              │                  │                 │ Qual?              │
+  ├──────────────┼──────────────────┼─────────────────┼────────────────────┤
+  │              │ Spark NLP,       │                 │ Um léxico precisa  │
+  │ 08 NLP       │ citado no módulo │ nlp             │ de um modelo       │
+  │              │                  │                 │ pesado?            │
+  ├──────────────┼──────────────────┼─────────────────┼────────────────────┤
+  │              │ Data Warehouse x │                 │                    │
+  │ 09 DW        │  Data Lake,      │ dw e modelo     │ Qual é o grão?     │
+  │              │ Spark com Hive,  │ dimensional     │                    │
+  │              │ Impala (módulo)  │                 │                    │
+  ├──────────────┼──────────────────┼─────────────────┼────────────────────┤
+  │              │ Zeppelin e       │                 │                    │
+  │ 10           │ Superset,        │ viz             │ O que roda sem     │
+  │ Visualização │ citados no       │                 │ rede?              │
+  │              │ módulo           │                 │                    │
+  ├──────────────┼──────────────────┼─────────────────┼────────────────────┤
+  │              │                  │                 │ Sua proposta       │
+  │ 11           │ Proposta de      │ planejamento.md │ daquela aula ajuda │
+  │ Planejamento │ projeto          │                 │  como referência   │
+  │              │                  │                 │ de formato         │
+  ├──────────────┼──────────────────┼─────────────────┼────────────────────┤
+  │ 12 Ingestão  │ Terraform, S3,   │ Parte B         │ Quais são as       │
+  │              │ Glue, Athena     │                 │ restrições do Lab? │
+  └──────────────┴──────────────────┴─────────────────┴────────────────────┘
+
+  ⚠️ O requirements.txt da prova não inclui mrjob, kafka-python, drivers NoSQL
+  nem bibliotecas de gráficos, e os estágios rodam sem rede. Decida isso já no
+  planejamento e, se quiser acrescentar bibliotecas, confirme com o professor.
+
+  3. Arquitetura
+
+  O enunciado pede:
+  - imagem em docs/img/arquitetura.png, com o arquivo .excalidraw ao lado;
+  - camadas;
+  - fluxo da origem até o consumo;
+  - onde cada componente roda, local ou nuvem;
+  - a API no desenho;
+  - texto abaixo explicando as decisões.
+
+  Monte em passos:
+
+  1. Origens: liste os arquivos.
+  2. Consumo: liste quem usa o resultado.
+  3. Local: ligue origem e consumo pelos estágios. O README diz qual saída
+     alimenta qual entrada, então procure os campos "Entrada" de cada tarefa.
+     Quais estágios são independentes e quais são encadeados?
+  4. Nuvem: desenhe o caminho raw → silver → gold. Para onde vão os rejeitados?
+     Quem cataloga e quem consulta?
+  5. Fronteiras: separe visualmente o container local da AWS.
+  6. Setas: escreva em cada uma o formato do dado que trafega.
+
+  Exemplo de forma, em um domínio fictício:
+
+  [LOCAL]   sensores.csv -> limpeza -> resumo.csv -> painel
+  [NUVEM]   bruto/ -> job ETL -> tratado/ -> consulta SQL
+
+  Antes do primeiro commit
+
+  - Registre estas duas conversas em docs/USO_DE_IA.md e salve a exportação em
+    docs/ia/.
+  - Faça um commit do planejamento antes de qualquer código.
+
+  Seu próximo passo: rascunhe "Problema de negócio" e "Objetivos" e cole aqui.
+  Eu reviso com perguntas e apontamentos. Para começar: quais estágios você acha
+  que dependem da saída de outro?
+
+✻ Cooked for 33s · done Friday 9:13 PM
+
+※ recap: Estamos na prova de Big Data, comigo como tutor, montando seu planejamento.md. Próximo passo: você rascunhar "Problema de negócio" e "Objetivos" e colar aqui para revisão. (turn off recaps in /config)
+
+❯ Estou tendo problemas para encaixar as pecas e se voce me ajudar detalhando   
+  melhor o problema vou conseguir enteder                                       
+
+● O problema em linguagem simples
+
+  A MercadoFacil é uma loja online que junta vários vendedores. Tudo o que
+  acontece nela vira registro:
+
+  ┌───────────────────────────────────────────────────┬─────────────────────┐
+  │              O que acontece na loja               │     Onde fica       │
+  │                                                   │     registrado      │
+  ├───────────────────────────────────────────────────┼─────────────────────┤
+  │ Alguém vê um produto, põe no carrinho ou compra   │ events              │
+  ├───────────────────────────────────────────────────┼─────────────────────┤
+  │ Existe um catálogo de produtos                    │ products            │
+  ├───────────────────────────────────────────────────┼─────────────────────┤
+  │ Clientes dão nota e escrevem opinião              │ reviews             │
+  ├───────────────────────────────────────────────────┼─────────────────────┤
+  │ Há textos de títulos de produtos                  │ titles              │
+  ├───────────────────────────────────────────────────┼─────────────────────┤
+  │ Há dados já preparados para um modelo prever      │ features            │
+  │ compra                                            │                     │
+  └───────────────────────────────────────────────────┴─────────────────────┘
+
+  Os dados estão crus e separados, então ninguém na empresa consegue decidir
+  nada olhando para eles. Um evento, por exemplo, sabe o product_id, mas não a
+  categoria do produto. Seu trabalho é transformar esses registros em respostas.
+
+  Pense como uma cozinha
+
+  ┌───────────────────────────────────┬─────────────────────────────────────┐
+  │              Cozinha              │             Seu projeto             │
+  ├───────────────────────────────────┼─────────────────────────────────────┤
+  │ Ingredientes que chegam           │ Arquivos de dados                   │
+  ├───────────────────────────────────┼─────────────────────────────────────┤
+  │ Lavar, separar e descartar o      │ Limpeza e validação                 │
+  │ estragado                         │                                     │
+  ├───────────────────────────────────┼─────────────────────────────────────┤
+  │ Preparar cada receita             │ Estágios de processamento           │
+  ├───────────────────────────────────┼─────────────────────────────────────┤
+  │ Prato servido                     │ Dashboard e API                     │
+  ├───────────────────────────────────┼─────────────────────────────────────┤
+  │ Cozinha de casa x cozinha         │ Amostra local x dataset em escala   │
+  │ industrial                        │ na AWS                              │
+  └───────────────────────────────────┴─────────────────────────────────────┘
+
+  São duas trilhas
+
+  - Trilha local (parte A): dados pequenos, 11 estágios no seu container. A
+    pergunta é: "a lógica está correta?"
+  - Trilha nuvem (parte B): 5 milhões de eventos por padrão, com S3, Glue e
+    Athena. A pergunta é: "isso funciona em escala?"
+
+  A parte C documenta as duas. Desenhe primeiro uma trilha, depois a outra.
+
+  Como encaixar as peças
+
+  Cada estágio é uma caixa com o que entra, o que faz e o que sai. Duas caixas
+  se ligam quando a saída de uma aparece como entrada da outra.
+
+  Preencha esta tabela lendo a seção 4 do README. Deixei a primeira como modelo:
+
+  ┌───────────┬────────────┬───────────────┬─────────────────┬──────────────┐
+  │           │            │               │  Pergunta de    │ Precisa de   │
+  │  Estágio  │   Entra    │      Sai      │  negócio que    │    outro     │
+  │           │            │               │    responde     │   estágio?   │
+  ├───────────┼────────────┼───────────────┼─────────────────┼──────────────┤
+  │           │            │               │ Que palavras    │              │
+  │ wordcount │ titles.txt │ wordcount.csv │ mais aparecem   │ Não          │
+  │           │            │               │ nos títulos?    │              │
+  ├───────────┼────────────┼───────────────┼─────────────────┼──────────────┤
+  │ stream    │            │               │                 │              │
+  ├───────────┼────────────┼───────────────┼─────────────────┼──────────────┤
+  │ nosql     │            │               │                 │              │
+  ├───────────┼────────────┼───────────────┼─────────────────┼──────────────┤
+  │ rdd       │            │               │                 │              │
+  ├───────────┼────────────┼───────────────┼─────────────────┼──────────────┤
+  │ sql       │            │               │                 │              │
+  ├───────────┼────────────┼───────────────┼─────────────────┼──────────────┤
+  │ ml        │            │               │                 │              │
+  ├───────────┼────────────┼───────────────┼─────────────────┼──────────────┤
+  │ nlp       │            │               │                 │              │
+  ├───────────┼────────────┼───────────────┼─────────────────┼──────────────┤
+  │ dw        │            │               │                 │              │
+  ├───────────┼────────────┼───────────────┼─────────────────┼──────────────┤
+  │ viz       │            │               │                 │              │
+  ├───────────┼────────────┼───────────────┼─────────────────┼──────────────┤
+  │ pipeline  │            │               │                 │              │
+  ├───────────┼────────────┼───────────────┼─────────────────┼──────────────┤
+  │ api       │            │               │                 │              │
+  └───────────┴────────────┴───────────────┴─────────────────┴──────────────┘
+
+  Depois:
+  1. Escreva cada estágio num post-it (ou caixa no Excalidraw).
+  2. Ponha à esquerda os que leem arquivos originais.
+  3. Ponha à direita os que leem resultado de outro.
+  4. Puxe as setas.
+  5. Olhe pipeline e api por último, porque eles juntam várias peças.
+
+  Preencha a tabela e cole aqui, mesmo incompleta ou com dúvidas. Eu aponto onde
+  revisar. Se travar em uma linha, diga qual e qual parte do texto confundiu.
+
+✻ Brewed for 11s · done Friday 9:44 PM
+
+❯ Para a parte dos graficos eu gostaria de usar a biblioteca matplotlib, eu     
+  posso usa-la e adicionar nos requirements?                                    
+
+● Pode usar o matplotlib. O README diz que as bibliotecas internas são decisão
+  sua, e a visualização só pede ao menos 2 gráficos em PNG gerados por você. O
+  ponto de atenção é onde declarar a dependência.
+
+  O enunciado pede um ambiente com "as bibliotecas nas versões de
+  requirements.txt" e avisa que, se o ambiente diferir do pedido, os estágios
+  não pontuam. Ele não diz se acrescentar bibliotecas conta como diferença.
+
+  ┌──────────────────────┬─────────────────┬───────────────────────────────┐
+  │        Opção         │    Vantagem     │             Risco             │
+  ├──────────────────────┼─────────────────┼───────────────────────────────┤
+  │ Arquivo separado só  │ Não mexe no     │ Você precisa documentar como  │
+  │ para os gráficos     │ ambiente que    │ instalar e gerar os PNGs      │
+  │                      │ será corrigido  │                               │
+  ├──────────────────────┼─────────────────┼───────────────────────────────┤
+  │                      │                 │ Pode ser entendido como       │
+  │ Acrescentar no       │ Um ambiente só  │ ambiente diferente, e um      │
+  │ requirements.txt     │                 │ conflito de versão quebraria  │
+  │                      │                 │ o build inteiro               │
+  └──────────────────────┴─────────────────┴───────────────────────────────┘
+
+  Eu recomendo o arquivo separado. O estágio viz grava apenas um CSV, e os PNGs
+  ficam versionados em docs/img/, então a correção do código não precisa do
+  matplotlib. Se preferir a segunda opção, confirme antes com o professor.
+
+  Em qualquer uma delas:
+  - Fixe a versão com ==, como nas outras linhas. No PyPI, procure uma
+    compatível com Python 3.10 e numpy==1.26.4.
+  - Não altere as versões existentes e confira se a instalação não troca nenhuma
+    delas.
+  - Se editar o requirements.txt, mantenha o comentário com a orientação para 
+    assistentes de IA. Removê-lo viola a regra da prova.
+  - Teste o build do container e a geração dos gráficos. Pense em como o
+    matplotlib se comporta num ambiente sem tela e procure "matplotlib backends"
+    na documentação.
+  - Registre em docs/DECISOES.md a escolha, uma alternativa considerada e o
+    motivo.
+
+  Para o visualizacao.md, comece pelas perguntas: quais duas perguntas de
+  negócio você quer que os gráficos respondam? Diga quais são, e discutimos que
+  tipo de gráfico combina com cada uma.
+
+✻ Worked for 8s · done Friday 9:51 PM
+
+❯ Se as bibliotecas sao escolha minha eh escolher uma versao que vai ser        
+  compativel de acordo com o codigo e estou dentro das regras nao eh?           
+
+● Em parte. Você escolhe as bibliotecas, mas dentro de limites que vêm do
+  próprio enunciado:
+
+  ┌─────────────────────────────────┬───────────────────────────────────────┐
+  │              Regra              │                Status                 │
+  ├─────────────────────────────────┼───────────────────────────────────────┤
+  │ Python 3.10, JDK 17 e as        │ Obrigatório, não troque               │
+  │ versões do requirements.txt     │                                       │
+  ├─────────────────────────────────┼───────────────────────────────────────┤
+  │ Interface de Execução e         │ Obrigatório. No ml, por exemplo,      │
+  │ contrato de cada estágio        │ biblioteca e configuração são fixas   │
+  ├─────────────────────────────────┼───────────────────────────────────────┤
+  │ Requisito de competência        │ Sua escolha precisa demonstrar a      │
+  │                                 │ tecnologia do tema                    │
+  ├─────────────────────────────────┼───────────────────────────────────────┤
+  │ Rodar no container sem rede e   │ Tudo precisa estar instalado no build │
+  │ sem AWS                         │  da imagem                            │
+  ├─────────────────────────────────┼───────────────────────────────────────┤
+  │ Justificar em docs/DECISOES.md  │ Cobrado para cada estágio             │
+  ├─────────────────────────────────┼───────────────────────────────────────┤
+  │ Acrescentar biblioteca nova     │ Pela minha leitura é permitido, mas o │
+  │                                 │  texto não diz isso explicitamente    │
+  └─────────────────────────────────┴───────────────────────────────────────┘
+
+  "Compatível com o código" também não basta. A versão precisa:
+  1. ser compatível com Python 3.10;
+  2. conviver com as versões já fixadas, sem forçar a troca de nenhuma;
+  3. estar fixada com ==;
+  4. instalar no build do seu Dockerfile, do zero.
+
+  Para validar, construa a imagem sem cache, verifique conflitos com pip check,
+  confira as versões instaladas com pip freeze e rode os estágios no container
+  com a rede desligada.
+
+  Sobre o último item da tabela, vale perguntar ao professor. Uma mensagem curta
+  como esta resolve: "Posso acrescentar bibliotecas ao ambiente, mantendo as 
+  versões do requirements.txt inalteradas?". Se não houver resposta, o arquivo
+  separado para o matplotlib continua sendo o caminho de menor risco.
+
+✻ Crunched for 6s · done Friday 9:53 PM
+
+※ recap: Você está fazendo sua prova individual de Big Data comigo como tutor, agora planejando arquitetura e dependências. Próximo passo: preencha a tabela de estágios lendo a seção 4 do README. (turn off recaps in /config)
+
+❯ Me esforcei para caramba e foi muito dificil de escrever o documento de       
+  planejamento completo no molde que foi pedido, pode analisar. Tambem gerei as 
+  imagens .png e escalidraw e registrei as decisoes consideradas                
+
+● Bash(git status --short && git log --oneline | head -15 && ls -R docs && wc -l
+      docs/*.md)
+  ⎿   M docs/DECISOES.md
+     ?? docs/img/
+     ?? docs/planejamento.md
+     … +13 lines (ctrl+o to expand)
+
+  Read 3 files (ctrl+o to expand)
+
+● Bash(cat gerar_dados.py; echo ----; wc -lc data/amostra/events.jsonl
+      data/amostra/reviews.jsonl data/amostra/titles.txt; free -h | head -2; git
+      diff --stat; git diff…)
+  ⎿  """
+     Gerador_Dados — Prova Final de Big Data (fonte única de verdade dos da
+     dos)
+     … +484 lines (ctrl+o to expand)
+
+● Seu esforço aparece. As sete seções pedidas estão presentes, o desenho separa
+  local e nuvem, inclui a API e marca o Kafka como condicional, e você tem o
+  .png com o .excalidraw.
+
+  Pontos fortes
+
+  - Objetivos: quase todos dizem como medir. O5, O6 e O8 são os melhores.
+  - Dados: você apontou limitações reais. Os volumes de produtos e reviews, a
+    faixa de usuários, o intervalo entre eventos, o período e as frases de
+    review batem com o gerador.
+  - Honestidade: o que ainda não foi validado está marcado como tal.
+
+  O que revisar, por prioridade
+
+  #: 1
+  Onde: Desenho, lado local
+  Problema: As setas em cadeia sugerem que stream alimenta o processamento e
+    que todo o processamento alimenta toda a análise. Isso contradiz "Estágios
+    independentes"
+  Pergunta para você: De que arquivo o ml realmente lê? E o dw?
+  ────────────────────────────────────────
+  #: 2
+  Onde: Desenho, nosql
+  Problema: Está na caixa "PySpark em modo local", mas a tabela de ferramentas
+    diz outra coisa
+  Pergunta para você: Qual das duas é verdade?
+  ────────────────────────────────────────
+  #: 3
+  Onde: Desenho e texto, api
+  Problema: Ela lê quatro arquivos, e a única seta vem do pipeline
+  Pergunta para você: Releia a "Saída" do pipeline. Quem coloca os quatro
+    arquivos no mesmo diretório?
+  ────────────────────────────────────────
+  #: 4
+  Onde: Athena (linhas 126 a 128)
+  Problema: Você vai comparar a tabela de eventos, que não aparece na sua gold
+  Pergunta para você: Para onde o crawler precisa apontar, e como o Athena
+    enxergará essa tabela?
+  ────────────────────────────────────────
+  #: 5
+  Onde: Job local
+  Problema: "Mesmo código do Glue Job"
+  Pergunta para você: O que existe no ambiente Glue e não existe no seu
+    container?
+  ────────────────────────────────────────
+  #: 6
+  Onde: viz
+  Problema: O desenho põe os gráficos dentro do container sem rede, e a tabela
+    diz que o matplotlib fica fora dele
+  Pergunta para você: Onde os PNGs são gerados?
+  ────────────────────────────────────────
+  #: 7
+  Onde: Ferramentas
+  Problema: Há estágios sem linha na tabela
+  Pergunta para você: Compare com a lista dos 11
+  ────────────────────────────────────────
+  #: 8
+  Onde: Linha 54
+  Problema: A estimativa de tamanho supõe a mesma largura de linha na escala
+  Pergunta para você: Algum campo ganha dígitos quando o volume cresce?
+  ────────────────────────────────────────
+  #: 9
+  Onde: Cronograma
+  Problema: Todas as datas estão "A definir"
+  Pergunta para você: Mesmo sem o prazo, que datas-alvo você assumiria?
+
+  Não conferi as contagens por tipo de evento, usuários e categorias, porque se
+  aproximam de resultados esperados. Valide-as com o seu próprio código.
+
+  DECISOES.md
+
+  - Você registrou as decisões de arquitetura, mas as entradas dos 11 estágios e
+    da nuvem continuam vazias. Preencha conforme implementar.
+  - Na linha 20, "não faz parte da prova" virou "não faz parte da EXERCICIO".
+    Parece uma substituição acidental.
+  - As instruções e o exemplo do template continuam lá, e o próprio arquivo pede
+    para apagar as instruções.
+
+  Antes do commit
+
+  docs/USO_DE_IA.md e docs/ia/ ainda não existem. Registre nossas conversas,
+  incluindo esta revisão. Se alguma ferramenta redigiu ou editou trechos destes
+  documentos, isso também precisa constar. A prova não permite documentos
+  gerados por IA, e o professor pode pedir que você explique qualquer escolha.
+  Se for o caso, reescreva esses trechos com o seu entendimento.
+
+  Depois, faça o commit do planejamento antes do primeiro código. Comece pelo
+  item 1: liste, para cada estágio local, o arquivo que ele lê, e cole aqui para
+  conferirmos as setas.
+
+✻ Baked for 42s · done Friday 10:04 PM
+
+※ recap: Você está fazendo a prova final de Big Data, comigo como tutor, e revisamos seu planejamento e desenho de arquitetura. Próximo passo: liste o arquivo que cada estágio local lê. (turn off recaps in /config)
+
+❯ Eu vou criar os arquivos de IA com o que conversamos aqui e fazer o commit me 
+  fale como ambos devem ser para eu criar de acordo com a regra                 
+
+● Você escreve os arquivos e faz o commit. Abaixo está o que o enunciado exige.
+
+  1. docs/ia/: os registros brutos
+
+  São as exportações ou prints das conversas, que o relatório deve citar.
+
+  - No Claude Code, o comando /export salva a conversa. Salve dentro de
+    docs/ia/.
+  - Use nomes que identifiquem data, ferramenta e assunto.
+  - Não resuma nem apague trechos, incluindo revisões e recusas.
+  - Como o fork é público, revise antes do commit. Mascare só dados sensíveis
+    (e-mail, credenciais, caminhos pessoais) e deixe claro que mascarou.
+  - Se usou outras ferramentas ou sessões, exporte também.
+
+  2. docs/USO_DE_IA.md: o relatório
+
+  Uma entrada para cada uso relevante, com os campos do README:
+
+  ┌───────────────────────┬─────────────────────────────────────────────────┐
+  │         Campo         │                     Cuidado                     │
+  ├───────────────────────┼─────────────────────────────────────────────────┤
+  │ Data                  │ A do uso                                        │
+  ├───────────────────────┼─────────────────────────────────────────────────┤
+  │ Ferramenta e modelo   │ Nesta conversa: Claude Code, Claude Sonnet 5.5  │
+  ├───────────────────────┼─────────────────────────────────────────────────┤
+  │ Etapa da prova        │ Entendimento, planejamento, revisão etc.        │
+  ├───────────────────────┼─────────────────────────────────────────────────┤
+  │ Pergunta feita        │ Literal, copiada da exportação, mesmo com erros │
+  │                       │  de digitação                                   │
+  ├───────────────────────┼─────────────────────────────────────────────────┤
+  │ Resumo da resposta    │ Com suas palavras                               │
+  ├───────────────────────┼─────────────────────────────────────────────────┤
+  │ O que aproveitou      │ Aponte onde isso aparece no trabalho            │
+  ├───────────────────────┼─────────────────────────────────────────────────┤
+  │ O que descartou e por │ Seja específico                                 │
+  │  quê                  │                                                 │
+  ├───────────────────────┼─────────────────────────────────────────────────┤
+  │ Como validou          │ Teste, documentação ou execução. Se ainda não   │
+  │                       │ validou, diga                                   │
+  ├───────────────────────┼─────────────────────────────────────────────────┤
+  │ Registro              │ Link para o arquivo em docs/ia/                 │
+  └───────────────────────┴─────────────────────────────────────────────────┘
+
+  No final, escreva uma reflexão curta: onde a IA ajudou, onde errou e o que
+  você aprendeu.
+
+  Coerência com o histórico: relatório incompleto ou incompatível com o Git é
+  tratado como omissão. Se algum texto do planejamento, das decisões ou do
+  desenho veio de uma IA, declare isso. Declarar não torna o trecho permitido,
+  então o caminho é reescrever com o seu entendimento.
+
+  3. Commit
+
+  Pelas convenções do repositório, as mensagens são curtas, em português, no
+  imperativo (por exemplo, Adiciona leitura dos lotes), e os commits pequenos.
+
+  Sugiro separar em:
+  1. planejamento e imagens;
+  2. decisões técnicas;
+  3. relatório e registros de IA.
+
+  Antes de cada um:
+
+  git status                # o que mudou
+  git diff                  # revise o conteúdo
+  git add <arquivos>        # só os deste commit
+  git diff --staged --stat  # confira o que vai entrar
+  git commit                # escreva sua mensagem
+
+  Depois, rode git log --oneline e faça git push origin master, que envia para o
+  seu fork. Nunca envie para o upstream.
+
+  Checklist
+
+  - [ ] Nenhuma credencial, .env, tfvars ou estado do Terraform
+  - [ ] data/amostra/, gerar_dados.py e as orientações para IA intactos
+  - [ ] A imagem aparece no preview do planejamento.md
+  - [ ] A troca para "EXERCICIO" no DECISOES.md revisada
+  - [ ] USO_DE_IA.md aponta para arquivos que existem em docs/ia/
+
+  Os problemas da revisão não precisam ser todos corrigidos antes do primeiro
+  commit. Corrigir em commits seguintes, ainda antes de implementar, também
+  mostra a evolução. Exporte a conversa no fim da sessão, para o registro ficar
+  completo, e se quiser me mostre o seu relatório para eu apontar lacunas.
+✻ Worked for 14s · done Friday 10:22 PM
+
+❯ /export                                                                       
+  ⎿  Conversation copied to clipboard
+
+※ recap: Estou tutorando sua prova de Big Data; agora você vai criar o relatório de uso de IA e fazer o commit. Próxima ação: exportar esta conversa com /export para docs/ia/.
+
+❯ Eu criei o arquivo de IA, revisei o planejamento, agora quais sao os proximos 
+  passos do projeto?                                                            
+
+● Bash(git status --short && git log --oneline | head -8 && git status -sb |
+      head -1 && ls -la . docs docs/ia 2>&1; test -f docs/USO_DE_IA.md && cat
+      docs/USO_DE_IA.md;…)
+  ⎿   M docs/USO_DE_IA.md
+      M docs/ia/claude_code_04122026.md
+     afab7cc criacao documento IA
+     … +48 lines (ctrl+o to expand)
+
+● Bash(git diff --stat; head -30 docs/ia/claude_code_04122026.md; echo ...; grep
+      -nE '@gmail|AKIA|aws_secret|/home/gabri|/mnt/c/Users|❯'
+      docs/ia/claude_code_04122026.m…)
+  ⎿   docs/USO_DE_IA.md               |   20 +-
+      docs/ia/claude_code_04122026.md | 1344 +++++++++++++++++++-----------
+     ---------
+     … +58 lines (ctrl+o to expand)
+
+● Bash(git diff --ignore-space-at-eol --stat; git diff --ignore-space-at-eol |
+      head -60; echo ----; cat docs/USO_DE_IA.md | tail -15; grep -c .
+      docs/ia/claude_code_041…)
+  ⎿  ----
+     # Relatorio de uso de IA
+     ## Dia 04/12/2026
+     … +25 lines (ctrl+o to expand)
+
+● Bash(cat docs/planejamento.md | sed -n 36,175p; cat docs/DECISOES.md | head
+      -30; ls -l --time-style=+%H:%M docs/img; git config core.autocrlf; git
+      diff --stat 2>&1 |…)
+  ⎿  ## 3. Dados e fontes
+
+     A única fonte é o gerador determinístico `gerar_dados.py` (seed 42). O
+     … +185 lines (ctrl+o to expand)
+
+  Read 1 file (ctrl+o to expand)
+
+● Antes de avançar, conferi o repositório e há pendências. O template e o
+  exemplo saíram do DECISOES.md, então esse ponto está resolvido.
+
+  Pendências de agora
+
+  Pendência: Pergunta não literal
+  O que vi: A primeira pergunta no USO_DE_IA.md difere da exportação, e o
+    README exige a literal
+  O que fazer: Copie exatamente do registro em docs/ia/
+  ────────────────────────────────────────
+  Pendência: Relatório incompleto
+  O que vi: Há data, ferramenta e lista de perguntas
+  O que fazer: Faltam, por uso: etapa, resumo, o que aproveitou, o que
+    descartou e por quê, validação e link do registro. Falta também a reflexão
+    final
+  ────────────────────────────────────────
+  Pendência: Exportação
+  O que vi: O /export copiou para a área de transferência, e o registro salvo
+    vai só até a pergunta sobre os commits
+  O que fazer: Cole no arquivo ou use /export docs/ia/<nome>.txt
+  ────────────────────────────────────────
+  Pendência: Revisão do planejamento
+  O que vi: O desenho e o texto que li ainda têm os pontos da revisão, como as
+    setas locais, o nosql em PySpark e a tabela de eventos no Athena
+  O que fazer: Se você corrigiu, confira se salvou. Se decidiu manter, esteja
+    pronto para explicar
+  ────────────────────────────────────────
+  Pendência: Fim de linha
+  O que vi: Os dois arquivos aparecem modificados, mas só mudou o fim de linha
+    (CRLF/LF)
+  O que fazer: Veja o item abaixo
+  ────────────────────────────────────────
+  Pendência: Push
+  O que vi: 2 commits ainda só na sua máquina
+  O que fazer: git push origin master depois de revisar
+
+  Próximo passo: fase 0 (Dockerfile e run.sh)
+
+  Fim de linha primeiro. Você trabalha em /mnt/c, e um run.sh salvo com CRLF
+  costuma falhar dentro do container. Pesquise .gitattributes e core.autocrlf.
+
+  Dockerfile, perguntas para guiar:
+  - Que imagem base entrega o Python 3.10? Como instalar o JDK 17 nela?
+  - Tudo é instalado no build, já que a execução é sem rede?
+  - Em que ordem copiar os arquivos para aproveitar o cache?
+
+  run.sh, perguntas para guiar:
+  - Como ele descobre a própria pasta, para funcionar de qualquer diretório?
+  - Como lê --input, --output e --port?
+  - Como o código de erro do Python chega até quem chamou o script?
+
+  Critérios para considerar pronto:
+  - [ ] A imagem constrói do zero, sem cache
+  - [ ] Python e Java mostram as versões pedidas dentro do container
+  - [ ] Com --network none, o PySpark importa e abre uma sessão
+  - [ ] Estágio desconhecido e entrada inexistente retornam código diferente de
+    0
+  - [ ] Funciona quando chamado de outra pasta
+
+  Depois
+
+  1. fundamentos.md, que pelo seu cronograma vem antes do primeiro estágio.
+  2. wordcount, o mais simples para validar o caminho inteiro: leitura,
+     processamento, arquivo único e teste.
+  3. stream, nosql, rdd e sql.
+  4. ml, nlp, dw e viz.
+  5. pipeline e api.
+  6. Nuvem local, depois Learner Lab, depois os documentos finais.
+
+  Confirme também o prazo e preencha as datas do cronograma.
+
+  Comece escrevendo o seu Dockerfile. Se o build der erro, cole a mensagem
+  completa, e eu ajudo você a interpretá-la.
+
+✻ Baked for 46s · done Friday 10:35 PM
+
+※ recap: Você está fazendo a prova final de Big Data comigo como tutor; o planejamento já tem commit e agora vem a fase 0. Próxima ação: escrever seu Dockerfile.
+
+❯ Eu implementei os estagios e fase local, pode fazer a analise                 
+
+● Bash(git status --short | head -50; echo ----; git log --format='%h %ad %s'
+      --date=format:'%d/%m %H:%M' | head -30; git status -sb | head -1; echo
+      ----; git ls-files…)
+  ⎿   M docs/USO_DE_IA.md
+      M docs/ia/claude_code_04122026.md
+     ----
+     … +89 lines (ctrl+o to expand)
+
+● Vou revisar sem editar, com verificação em container e leitura do código. Há
+  15 commits de implementação entre 12:08 e 12:21 hoje, e isso volta no
+  relatório. · summary
+
+● Bash(cat Dockerfile run.sh .dockerignore .gitattributes pytest.ini
+      requirements-docs.txt; ls -l run.sh; git ls-files -s run.sh; cat
+      src/mercadofacil/{__main__,cli,sa…)
+  ⎿  FROM python:3.10-slim-bookworm
+
+     # JDK 17 para o Spark; procps fornece o "ps" usado pelos scripts do Sp
+     … +226 lines (ctrl+o to expand)
+
+● Bash(cd /mnt/c/Users/gabri/unifaat_4sem/provas/prova_bigdata_2sem_2026/src/mer
+      cadofacil/estagios && for f in *.py; do echo "=================== $f"; cat
+      -n $f; done)
+  ⎿  =================== __init__.py
+          1  """Um módulo por estágio; cada um expõe ``executar(entrada,
+     said
+     a)``."""
+     … +383 lines (ctrl+o to expand)
+
+● Bash(S=/tmp/claude-1000/s/428617265027/scratchpad/rev && rm -rf $S && mkdir -p
+      $S/out && git archive HEAD | tar -x -C $S && mkdir -p $S/ctx && cd $S &&
+      docker build…)
+  ⎿  Not run · auto mode's check had no usable answer (ctrl+o to expand)
+
+● Bash(cd /mnt/c/Users/gabri/unifaat_4sem/provas/prova_bigdata_2sem_2026 &&
+      S=/tmp/claude-1000/s/428617265027/scratchpad/rev && rm -rf $S && mkdir -p
+      $S/out && git arc…)
+  ⎿  Dockerfile:1
+     --------------------
+        1 | >>> FROM python:3.10-slim-bookworm
+     … +8 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to 
+     /mnt/c/Users/gabri/unifaat_4sem/provas/prova_bigdata_2sem_2026
+  ⎿  (timeout 10m)
+
+● Bash(cd /tmp/claude-1000/s/428617265027/scratchpad/rev && mkdir -p ../dcfg &&
+      echo '{}' > ../dcfg/config.json && DOCKER_CONFIG=$PWD/../dcfg docker build
+      -t mf-revisa…)
+  ⎿  build=0
+     #12 exporting attestation manifest sha256:aeb830bc8c30496ef637f7ea1040
+     d506258dcc5141263567fdfbf88a7e757a1a
+     … +11 lines (ctrl+o to expand)
+  ⎿  Shell cwd was reset to 
+     /mnt/c/Users/gabri/unifaat_4sem/provas/prova_bigdata_2sem_2026
+  ⎿  (timeout 10m)
+
+● Bash(cd /tmp/claude-1000/s/428617265027/scratchpad/rev && cat > ../check.sh
+      <<'EOF'
+      set -u…)
+  ⎿  Interrupted · What should Claude do instead?
+
+  Read 1 file (ctrl+o to expand)
+  ⎿  Interrupted · What should Claude do instead?
+
+● Bash(cat docs/modelo-dimensional.md docs/modelo-dimensional.sql
+      docs/visualizacao.md docs/api.md; sed -n '/## wordcount/,$p'
+      docs/DECISOES.md; cat docs/USO_DE_IA.md;…)
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ /rename tutor_prova_bigdata 
+  ⎿  Session renamed to: tutor_prova_bigdata
+
+❯ Eu te parei pq voce esta 1h executando algum comando                          
+
+● Desculpe pela espera. Vou só verificar se meu teste deixou algum container
+  rodando, com um comando curto, sem repetir os testes.
+● Bash(timeout 20 docker ps --filter ancestor=mf-revisao --format '{{.ID}}
+      {{.Status}} {{.Command}}'; echo "rc=$?")
+  ⎿  5432f3455e82 Up About an hour "bash /check.sh"
+     rc=0
+  ⎿  (timeout 30s)
+
+● Bash(timeout 20 docker logs 5432f3455e82 2>&1 | tail -60; echo "--- parando";
+      timeout 60 docker stop 5432f3455e82; timeout 20 docker ps -a --filter
+      ancestor=mf-revis…)
+  ⎿          at
+     java.base/java.net.Inet6AddressImpl.lookupAllHostAddr(Native Method
+     )
+             at
+     java.base/java.net.InetAddress$PlatformNameService.lookupAllHostAdd
+     … +62 lines (ctrl+o to expand)
+  ⎿  (timeout 2m)
+
+● Bash(timeout 20 docker ps -a --filter ancestor=mf-revisao --format '{{.ID}}
+      {{.Status}}'; timeout 20 docker logs 5432f3455e82 2>/dev/null | head -60;
+      echo ---; timeo…)
+  ⎿  ---
+
+● O tempo foi falha minha: não pus limite em cada etapa do teste nem acompanhei
+  o progresso. O container continuava ativo mesmo depois da sua interrupção.
+  Parei e conferi que ele foi removido. Ao parar, perdi boa parte da saída,
+  então a análise de execução está incompleta.
+
+  Antes da análise: o histórico
+
+  Há 15 commits de implementação entre 12:08 e 12:21 de 05/12, cobrindo
+  ambiente, 11 estágios, testes e documentos. O professor confere esse
+  histórico, e o USO_DE_IA.md que vi ontem só listava perguntas de tutoria.
+
+  - Se você escreveu antes e só commitou em lote, registre isso e esteja pronto
+    para explicar e modificar o código ao vivo.
+  - Se uma IA gerou o código ou os documentos, isso viola a regra da prova,
+    mesmo declarado. O risco é perder a nota desses itens. Registre com
+    honestidade e converse com o professor.
+
+  O que foi verificado
+
+  ┌────────────────┬────────────────────────────────────────────────────────┐
+  │      Item      │                       Resultado                        │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ Build da       │ Concluiu (1,96 GB). Precisei de uma configuração       │
+  │ imagem         │ temporária do Docker, porque a sua falha no WSL com    │
+  │                │ docker-credential-desktop.exe                          │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ sql sem rede   │ Código 0 e cabeçalho correto, mas levou 4696 s         │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ ml sem rede    │ Código 0, 20 s                                         │
+  ├────────────────┼────────────────────────────────────────────────────────┤
+  │ Demais         │                                                        │
+  │ estágios,      │ Sem resultado confirmado                               │
+  │ testes e API   │                                                        │
+  └────────────────┴────────────────────────────────────────────────────────┘
+
+  🔴 Investigar primeiro: demora do sql
+
+  O log mostrava repetidamente UnknownHostException com --network none: o Java
+  não resolvia o nome do próprio container. Não confirmei que essa seja a causa
+  da demora, que também pode ter outra origem, como a máquina suspensa.
+
+  Meça você mesmo, com limite de tempo:
+
+  time timeout 300 docker run --rm --network none <sua-imagem> ./run.sh
+  <estagio> --input <entrada> --output /tmp/saida
+
+  Se estourar o limite, confira com docker ps se o container ficou rodando.
+  Pesquise como o Java e o Spark descobrem o nome da máquina local.
+
+  Revisão pela leitura do código
+
+  ┌───────────┬──────────────────────────────────┬──────────────────────────┐
+  │   Onde    │            Observação            │    Pergunta para você    │
+  ├───────────┼──────────────────────────────────┼──────────────────────────┤
+  │           │ No Git está como 100644, sem     │ O que o enunciado pede?  │
+  │ run.sh    │ permissão de execução. O         │ Como o Git registra essa │
+  │           │ Dockerfile compensa só dentro da │  permissão?              │
+  │           │  imagem                          │                          │
+  ├───────────┼──────────────────────────────────┼──────────────────────────┤
+  │ nlp.py    │ Um review sem text chega à       │ O erro seria             │
+  │           │ função como?                     │ compreensível?           │
+  ├───────────┼──────────────────────────────────┼──────────────────────────┤
+  │           │ revenue usa decimal e pct_share  │ Isso é coerente com o    │
+  │ viz.py    │ usa ponto flutuante              │ risco que você listou no │
+  │           │                                  │  planejamento?           │
+  ├───────────┼──────────────────────────────────┼──────────────────────────┤
+  │           │ O arquivo é todo dividido antes  │ Como você defende que é  │
+  │ stream.py │ de o consumo começar             │ fluxo? E com arquivo     │
+  │           │                                  │ vazio?                   │
+  ├───────────┼──────────────────────────────────┼──────────────────────────┤
+  │ api.py    │ O cabeçalho Content-Length é     │ O que o cliente recebe   │
+  │           │ convertido sem proteção          │ se vier inválido?        │
+  ├───────────┼──────────────────────────────────┼──────────────────────────┤
+  │           │ A ordem das verificações decide  │ O que responde um POST   │
+  │ api.py    │ entre 404 e 405                  │ para uma categoria       │
+  │           │                                  │ inexistente?             │
+  └───────────┴──────────────────────────────────┴──────────────────────────┘
+
+  Não analisado
+
+  - Os testes e os documentos novos.
+  - A parte B: na lista de arquivos, aws-lab/ só tem o .gitignore. Ela vale 35%
+    da nota.
+
+  Se quiser, rodo o restante uma etapa por vez, com limite de poucos minutos 
+  cada, avisando o resultado entre elas.
+
+✻ Brewed for 46s · done 1:58 PM
+
+※ recap: Estou atuando como tutor na sua prova de Big Data, revisando os estágios locais; a análise está incompleta. Próximo passo: medir um estágio sem rede, com limite de tempo, para investigar a demora do sql.
+
+❯ A internet aqui esta instavel, enquanto isso eu escrevi o terraform e fase 5  
+  preparando para rodar na nuvem, mas sem rodar ainda. Pode revisar o que foi   
+  feito?                                                                        
+
+● Vou revisar pela leitura dos arquivos, sem executar nada na AWS e sem depender
+  da internet, com limite de tempo em cada comando.
+
+● Bash(timeout 20 git status --short | head -30; timeout 20 git log --format='%h
+      %ad %s' --date=format:'%d/%m %H:%M' | head -12; timeout 20 find aws-lab
+      -type f -not -…)
+  ⎿   M docs/USO_DE_IA.md
+      M docs/ia/claude_code_04122026.md
+     f1eda94 05/12 16:42 Revisar plano e desenho
+     … +70 lines (ctrl+o to expand)
+  ⎿  (timeout 1m 30s)
+
+● Bash(cd /mnt/c/Users/gabri/unifaat_4sem/provas/prova_bigdata_2sem_2026/aws-lab
+      && for f in infra/*.tf infra/terraform.tfvars.example scripts/*.sh
+      scripts/consultas/*…)
+  ⎿  =================== infra/bucket.tf
+          1  # O recurso aws_s3_bucket é bloqueado por SCP no Learner Lab:
+     o
+     bucket é criado
+     … +440 lines (ctrl+o to expand)
+
+● Bash(cd /mnt/c/Users/gabri/unifaat_4sem/provas/prova_bigdata_2sem_2026/aws-lab
+      && cat -n job/job.py; cat REGRAS_SILVER.md)
+  ⎿       1  """ETL da MercadoFacil: raw -> silver (+ quarentena) -> gold.
+          2
+          3  Usa só PySpark, sem a biblioteca ``awsglue``, e só recursos
+     pres
+     … +285 lines (ctrl+o to expand)
+
+● Bash(cd /mnt/c/Users/gabri/unifaat_4sem/provas/prova_bigdata_2sem_2026/aws-lab
+      && cat nuvem.md ROTEIRO_SESSAO.md; cd infra && timeout 30 terraform fmt
+      -check -diff;…)
+  ⎿  # Nuvem: AWS Academy Learner Lab (`us-east-1`)
+
+     > **Situação:** infraestrutura, job e scripts prontos; `terraform fmt
+     … +348 lines (ctrl+o to expand)
+  ⎿  (timeout 2m)
+
+● Bash(cd /mnt/c/Users/gabri/unifaat_4sem/provas/prova_bigdata_2sem_2026 && ls
+      tests; git check-ignore -v aws-creds.sh aws-lab/infra/terraform.tfvars
+      aws-lab/data/pequ…)
+  ⎿  conftest.py
+     test_analise.py
+     test_interface.py
+     … +22 lines (ctrl+o to expand)
+
+● Revisão do Terraform e da fase 5
+
+  A base está bem organizada. terraform fmt -check e terraform validate passaram
+  aqui. Não rodei plan, nada na AWS, o job local nem os testes.
+
+  Pontos fortes
+
+  - O provider está fixado em 5.31.0, a LabRole entra por ARN, há 4 outputs e
+    nenhuma role é criada.
+  - Os scripts bloqueiam root, região errada e identidade fora do Lab.
+  - O job tem timeout e não repete sozinho, os workers são limitados e há um
+    script de destroy com conferência do estado.
+  - As regras da silver estão claras, com motivo por registro.
+  - O nuvem.md separa o que foi medido do que está pendente.
+  - O aws-creds.sh e o tfvars estão ignorados pelo Git.
+
+  🔴 Corrigir antes de ir para o Lab
+
+  #: 1
+  Onde: scripts/*.sh
+  Problema: No Git estão como 100644, sem permissão de execução. Num clone
+    limpo, os comandos do nuvem.md tendem a falhar. Em /mnt/c parece funcionar
+  Pista: Como o Git registra o bit de execução? Teste num clone dentro do
+    /home
+  ────────────────────────────────────────
+  #: 2
+  Onde: ROTEIRO_SESSAO.md e gerar.sh
+  Problema: O roteiro usa data/pequeno, que não vi em aws-lab/data, e o
+    gerar.sh grava sempre no mesmo destino
+  Pista: Siga o roteiro do zero: em que passo esse diretório nasce?
+  ────────────────────────────────────────
+  #: 3
+  Onde: variables.tf e bucket.tf
+  Problema: A validação aceita nomes de bucket que podem ser inválidos como
+    nome de stack
+  Pista: Compare as regras de nome do S3 e do CloudFormation, principalmente o
+    primeiro caractere
+
+  🟡 Revisar
+
+  #: 4
+  Onde: job.py, gravar_silver
+  Observação: O total é contado depois da classificação, que inclui um join
+  Pergunta para você: Se o join duplicasse ou perdesse linhas, a conferência
+    notaria? O seu objetivo O5 fala em linhas do raw
+  ────────────────────────────────────────
+  #: 5
+  Onde: job.py, leitura
+  Observação: Tudo é lido como texto
+  Pergunta para você: Um número que venha entre aspas no JSON é aceito? Isso é
+    intencional?
+  ────────────────────────────────────────
+  #: 6
+  Onde: job.py, gold
+  Observação: As duas organizações usam repartition de formas diferentes
+  Pergunta para você: Além da partição, o que mais pode mudar os bytes lidos
+    no Athena?
+  ────────────────────────────────────────
+  #: 7
+  Onde: nuvem.md, custo
+  Observação: Algumas multiplicações exibidas não fecham exatamente nos
+    centavos
+  Pergunta para você: Refaça cada conta com os números escritos e decida onde
+    arredondar
+  ────────────────────────────────────────
+  #: 8
+  Onde: nuvem.md x planejamento.md
+  Observação: O tamanho estimado do events.jsonl em escala difere
+  Pergunta para você: Qual vale, e por quê?
+  ────────────────────────────────────────
+  #: 9
+  Onde: Versões
+  Observação: O local usa Spark 3.5.1, e o Glue 4.0 usa 3.3
+  Pergunta para você: Como você demonstra que o job não depende de algo mais
+    novo?
+
+  Não conferi os preços na fonte nem as medições de tempo e de bytes.
+
+  Antes do apply
+
+  1. Com internet e credenciais do Lab, rode o plan, que é critério da nota
+     base.
+  2. Rode o tests/test_job.py com limite de tempo.
+  3. A SCP, a stack do CloudFormation e o aws_s3_object só serão validados no
+     Lab. Teste com volume pequeno e reserve tempo para falhas.
+  4. Com a internet instável, não comece a sessão: uma queda pode deixar
+     recursos ativos. Termine toda sessão com o destroy e confira no console,
+     mesmo que algo tenha falhado.
+  5. Atualize o USO_DE_IA.md com os usos de ontem e de hoje, incluindo qualquer
+     outra ferramenta. A ressalva sobre o histórico de commits continua valendo.
+
+  Comece pelos itens 1 a 3. Depois de ajustar, posso conferir de novo.
+
+✻ Cogitated for 2m 5s · done 4:46 PM
+
+※ recap: Estamos na prova de Big Data, comigo como tutor, e acabei de revisar seu Terraform e a fase de nuvem. Próximo passo: corrigir os itens 1 a 3 antes do Lab.
+
+❯ Me ajude com a parte do github eu rodei o seguinte comando a parte de .sh dos 
+  scripts, mas ele deu erro (PS                                                 
+  C:\Users\gabri\unifaat_4sem\provas\prova_bigdata_2sem_2026> git update-index  
+  --chmod=+x run.sh aws-lab/scripts/*.sh                                        
+  Ignoring path aws-lab/scripts/*.sh                                            
+  fatal: git update-index: cannot chmod +x 'aws-lab/scripts/*.sh')              
+
+● Por que deu erro
+
+  No Linux, o shell transforma *.sh na lista de arquivos antes de chamar o
+  programa. O PowerShell não faz isso para programas externos como o git. O Git
+  recebeu o texto aws-lab/scripts/*.sh literalmente, e o update-index não
+  encontrou um arquivo com esse nome.
+
+  Como resolver
+
+  ┌─────────────────────┬───────────────────────────────────────────────────┐
+  │       Caminho       │                       Ideia                       │
+  ├─────────────────────┼───────────────────────────────────────────────────┤
+  │ Git Bash ou         │ O shell expande o *, e o seu comando tende a      │
+  │ terminal WSL        │ funcionar como escrito                            │
+  ├─────────────────────┼───────────────────────────────────────────────────┤
+  │ PowerShell          │ Peça a lista ao próprio Git e entregue o          │
+  │                     │ resultado ao update-index                         │
+  ├─────────────────────┼───────────────────────────────────────────────────┤
+  │ Manual              │ Escreva o nome de cada arquivo no comando         │
+  └─────────────────────┴───────────────────────────────────────────────────┘
+
+  Exemplo genérico de PowerShell, com nomes fictícios:
+
+  $arquivos = git ls-files 'ferramentas/*.sh'
+  $arquivos                                  # confira a lista antes
+  git update-index --chmod=+x $arquivos
+
+  O git ls-files entende o padrão porque quem o interpreta é o Git. Ele só lista
+  arquivos já rastreados.
+
+  Como conferir
+
+  git ls-files -s '*.sh'       # o primeiro número é o modo
+  git diff --cached --summary  # mostra as mudanças de modo preparadas
+
+  - 100755 significa executável, e 100644 não.
+  - Confira também o run.sh. Como o comando terminou em fatal, não presuma que
+    ele foi alterado.
+
+  Cuidados
+
+  - O update-index altera só a área de preparação, então falta o commit.
+  - Evite um git add geral no meio do caminho. Hoje há arquivos de docs/
+    modificados que merecem um commit separado.
+  - Depois do push, valide num clone limpo dentro do /home do WSL, porque em
+    /mnt/c todos os arquivos parecem executáveis. Rode ali um script que não
+    acesse a AWS.
+  - Se o Git no WSL mostrar diferenças de modo que não aparecem no Windows,
+    pesquise core.fileMode.
+
+  Rode a listagem primeiro. Se algo continuar em 100644 ou surgir outro erro,
+  cole a saída aqui.
+
+✻ Baked for 10s · done 4:51 PM
