@@ -107,6 +107,27 @@ def test_erros(api, metodo, caminho, esperado):
     assert json.loads(corpo)["erro"]
 
 
+def requisicao_crua(porta, dados):
+    with socket.create_connection(("127.0.0.1", porta), timeout=15) as s:
+        s.sendall(dados)
+        resposta = b"".join(iter(lambda: s.recv(4096), b""))
+    cabecalho, _, corpo = resposta.partition(b"\r\n\r\n")
+    return cabecalho.decode("latin-1"), corpo.decode("utf-8")
+
+
+@pytest.mark.parametrize("dados,status", [
+    (b"POST /health HTTP/1.1\r\nContent-Length: abc\r\n\r\n", 400),
+    (b"POST /health HTTP/1.1\r\nContent-Length: -1\r\n\r\n", 400),
+    (b"GET /" + b"a" * 65532, 414),  # exatamente o necessário para estourar o limite da linha
+    (b"GET /health HTTP/9.9\r\n\r\n", 505),
+], ids=["content-length-texto", "content-length-negativo", "url-longa", "versao-http"])
+def test_erros_do_proprio_http_respondem_json(api, dados, status):
+    cabecalho, corpo = requisicao_crua(api[1], dados)
+    assert cabecalho.split()[1] == str(status), cabecalho
+    assert "Content-Type: application/json; charset=utf-8" in cabecalho
+    assert json.loads(corpo)["erro"]
+
+
 def test_cliente_lento_nao_bloqueia_os_demais(api):
     base, porta = api
     with socket.create_connection(("127.0.0.1", porta)) as lento:

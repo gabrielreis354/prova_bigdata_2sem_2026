@@ -43,6 +43,14 @@ def responder(rotas: dict, metodo: str, caminho: str):
     return 200, rotas[caminho]
 
 
+def tamanho_do_corpo(valor) -> int:
+    """Interpreta o ``Content-Length``; levanta ``ValueError`` se for inválido."""
+    tamanho = int(valor or 0)
+    if tamanho < 0:
+        raise ValueError(valor)
+    return tamanho
+
+
 def criar_manipulador(rotas: dict):
     class Manipulador(BaseHTTPRequestHandler):
         timeout = 10  # libera a thread de um cliente que parou de enviar
@@ -56,9 +64,22 @@ def criar_manipulador(rotas: dict):
                 return self._tratar
             raise AttributeError(nome)
 
+        def send_error(self, code, message=None, explain=None):
+            """Erros detectados pelo próprio servidor HTTP também saem em JSON."""
+            self.close_connection = True
+            self.request_version = self.protocol_version  # sem isso, sairia sem cabeçalhos
+            self._enviar(int(code), {"erro": message or self.responses[code][0]})
+
         def _tratar(self):
-            self.rfile.read(int(self.headers.get("Content-Length") or 0))
-            status, corpo = responder(rotas, self.command, unquote(urlsplit(self.path).path))
+            try:
+                tamanho = tamanho_do_corpo(self.headers.get("Content-Length"))
+            except ValueError:
+                self.send_error(400, "Content-Length inválido")
+                return
+            self.rfile.read(tamanho)
+            self._enviar(*responder(rotas, self.command, unquote(urlsplit(self.path).path)))
+
+        def _enviar(self, status, corpo):
             dados = json.dumps(corpo, ensure_ascii=False, sort_keys=True).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", "application/json; charset=utf-8")
