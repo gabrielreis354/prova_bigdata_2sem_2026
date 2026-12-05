@@ -1,0 +1,2 @@
+# Só para gerar os gráficos de docs/visualizacao.md, no host (fora da imagem).
+matplotlib==3.9.2
