@@ -1,8 +1,14 @@
+# Decisões técnicas
+
+Tempos medidos dentro da imagem, sem rede, em um notebook com 7,6 GB de RAM no
+WSL. "Amostra" são os 60 eventos de `data/amostra/`; "200 mil" e "5 milhões" são
+volumes do mesmo gerador. Os tempos incluem a partida do processo e do Spark.
+
 ## Arquitetura geral
 
 Decisões tomadas no planejamento, antes da implementação. O desenho está em
-[`planejamento.md`](planejamento.md). Os argumentos serão revisados com
-medições à medida que os estágios forem implementados.
+[`planejamento.md`](planejamento.md). Os estágios locais já foram
+implementados; as entradas seguintes trazem as medições.
 
 ### Arquitetura local enxuta
 - **Problema:** executar os estágios sobre `data/amostra/` (60 eventos, 10 produtos, 15 reviews) de forma isolada, em um container sem rede e sem credenciais AWS.
@@ -20,7 +26,7 @@ medições à medida que os estágios forem implementados.
 - **Limitações e riscos:** o pipeline na nuvem não demonstra ingestão em tempo real. O serviço gerenciado de Kafka pode não estar liberado no Learner Lab e consome crédito enquanto ligado (a confirmar em *AWS Details*). Se não houver opção viável, o Kafka fica documentado como arquitetura futura.
 - **O que mudaria em outro cenário:** com eventos gerados em tempo real e necessidade de resposta em segundos (por exemplo, acompanhar o funil ao vivo), um broker antes do `raw/` passaria a ser necessário.
 
-### Outras decisões de planejamento
+### Decisões de nuvem planejadas
 
 Ainda não validadas. Cada uma será detalhada na entrada correspondente abaixo.
 
@@ -28,52 +34,110 @@ Ainda não validadas. Cada uma será detalhada na entrada correspondente abaixo.
 |---|---|---|---|
 | Bucket S3 | Stack CloudFormation gerenciada pelo Terraform | `aws_s3_bucket` | O recurso nativo é bloqueado por SCP no Lab |
 | Camadas | `raw`, `silver` com quarentena e `gold` | Transformar direto de `raw` para as tabelas finais | Permite reprocessar e saber por que um registro foi rejeitado |
-| Tabelas gold | Receita por categoria e funil de conversão por categoria e mês | Agregar por usuário | Respondem às perguntas de faturamento e funil; a faixa de usuários é fixa em 50 |
-| Organização no Athena | Comparar eventos sem partição e particionados por mês | Particionar por dia | Cerca de 9,5 anos de dados dariam cerca de 3.500 partições pequenas por dia |
-| Gráficos | `matplotlib` em dependências separadas | Incluir no `requirements.txt` | O ambiente de correção deve seguir as versões pedidas |
+| Tabelas gold | Receita por categoria, funil de conversão por categoria e mês e eventos com categoria | Agregar por usuário | Respondem às perguntas de faturamento e funil; a faixa de usuários é fixa em 50 |
+| Organização no Athena | Tabela de eventos na gold, sem partição e particionada por mês, com um alvo do crawler para cada | Particionar por dia | Cerca de 9,5 anos de dados dariam cerca de 3.500 partições pequenas por dia |
+| Job local e Glue | Um job só com PySpark, caminhos por argumento, compatível com Spark 3.3 | Usar `GlueContext` e simular o `awsglue` localmente | O container não tem a biblioteca do Glue |
 
----
+## Ambiente de execução
+- **Problema:** construir um ambiente com Python 3.10, JDK 17 e as versões de `requirements.txt`, executável sem rede.
+- **Escolha:** imagem `python:3.10-slim-bookworm`, com `openjdk-17-jdk-headless`, `procps` (usado pelos scripts do Spark) e `pip install -r requirements.txt`. O `Dockerfile` copia o código e corrige permissão e fim de linha do `run.sh`.
+- **Alternativas consideradas:** partir de uma imagem pronta do Spark (versões de Python e bibliotecas não seriam as pedidas) ou da imagem `python` completa (maior, sem ganho).
+- **Por que a escolha:** controla exatamente as três exigências do enunciado e os 10 estágios com saída executam com `--network none`.
+- **Limitações e riscos:** os pacotes do `apt` não têm versão fixada. Com `--user` e um UID inexistente na imagem o Spark não inicia; use o usuário padrão.
+- **O que mudaria em outro cenário:** se a imagem precisasse rodar com UID arbitrário (por exemplo, em um cluster com essa restrição), criaríamos o usuário na entrada do container.
 
 ## wordcount
-- **Problema:**
-- **Escolha:**
-- **Alternativas consideradas:**
-- **Por que a escolha:**
-- **Limitações e riscos:**
-- **O que mudaria em outro cenário:**
+- **Problema:** contar palavras dos títulos de produto seguindo o paradigma MapReduce (10 linhas na amostra, 250 mil em escala).
+- **Escolha:** RDD com as fases explícitas no código: `flatMap` (map), `mapPartitions` (combine), `partitionBy` (shuffle) e `mapPartitions` (reduce). A ordenação final é feita no *driver*.
+- **Alternativas consideradas:** `reduceByKey`, que faz combine, shuffle e reduce em uma chamada; ou Hadoop MapReduce, que exigiria um ambiente Hadoop na imagem.
+- **Por que a escolha:** deixa cada fase visível, como o enunciado pede. O vocabulário é pequeno (18 palavras distintas em escala), então o combine reduz o shuffle a poucos pares por partição. Amostra: 10,3 s; 250 mil títulos: 12 s.
+- **Limitações e riscos:** mais código que `reduceByKey`. O `collect` supõe vocabulário que cabe na memória do *driver*.
+- **O que mudaria em outro cenário:** com texto livre e vocabulário de milhões de termos, ordenaríamos de forma distribuída e usaríamos DataFrames.
 
 ## stream
-(mesmos campos)
+- **Problema:** contar eventos por tipo consumindo o `events.jsonl` como fluxo.
+- **Escolha:** Spark Structured Streaming sobre uma pasta observada. O estágio divide o arquivo em 6 partes (simulando o produtor) e consome uma por micro-lote (`maxFilesPerTrigger=1`, `availableNow`), com saída `complete`. Linha corrompida interrompe o fluxo (`FAILFAST`).
+- **Alternativas consideradas:** Kafka como broker (veja Arquitetura geral) ou DStreams, a API antiga de streaming.
+- **Por que a escolha:** o estado são só 3 chaves e não exige serviço externo. Amostra: 14,0 s, com 6 micro-lotes verificados em teste; 5 milhões: de 28 a 77 s em repetições na mesma máquina, conforme a carga e o cache.
+- **Limitações e riscos:** a divisão lê o arquivo duas vezes antes do consumo. Não há chegada em tempo real, janelas nem tolerância a atraso.
+- **O que mudaria em outro cenário:** com eventos contínuos, a origem seria um broker e a agregação teria janelas de tempo com *watermark*.
 
 ## NoSQL
-(mesmos campos)
+- **Problema:** contar produtos por categoria a partir do catálogo em `products.json`, com *parser* e *printer*.
+- **Escolha:** modelo de **documento**: cada produto é um documento identificado por `product_id`, em uma coleção em memória com agregação por grupo (equivalente a `$group` com `$sum`). O *parser* normaliza tipos e rejeita documento incompleto e preço não finito; a coleção rejeita chave duplicada. No modelo, o catálogo é a coleção, cada produto é um documento, `product_id` é a chave (`_id`) e a contagem é o grupo por `category`.
+- **Alternativas consideradas:** chave-valor (como o Redis), que exigiria percorrer ou manter contadores por categoria; MongoDB real na imagem.
+- **Por que a escolha:** o produto é um registro autocontido, com todos os dados lidos juntos pelo id e agrupado por um atributo do próprio documento, sem necessidade de join. Executa em 0,2 s, sem Spark. O *round-trip* é testado com `hypothesis`.
+- **Limitações e riscos:** todo o catálogo fica em memória, sem índices secundários, persistência ou distribuição. O *parser* mantém só os 5 campos do contrato, então atributos extras são descartados.
+- **O que mudaria em outro cenário:** com catálogo grande, atualizado e consultado por várias aplicações, usaríamos um banco de documentos.
 
 ## RDD
-(mesmos campos)
+- **Problema:** somar a receita de compras por usuário com a API de baixo nível.
+- **Escolha:** `textFile` → `filter` → `map` → `reduceByKey` → `sortByKey`, somando com `Decimal`.
+- **Alternativas consideradas:** `groupByKey` seguido de soma, que enviaria todos os valores pela rede; soma em `float`, sujeita a erro de arredondamento.
+- **Por que a escolha:** há no máximo 50 usuários e cerca de 500 mil compras em escala: `reduceByKey` soma antes do shuffle e transfere poucos pares. 5 milhões de eventos: 31 s.
+- **Limitações e riscos:** o JSON é interpretado em Python, sem esquema nem otimizador; `Decimal` é mais lento que `float`.
+- **O que mudaria em outro cenário:** para dados estruturados sem a exigência do tema, usaríamos DataFrames.
 
 ## SQL
-(mesmos campos)
+- **Problema:** receita por categoria, juntando eventos e produtos em Parquet.
+- **Escolha:** `read.parquet`, *views* temporárias e a agregação em SQL, com o preço convertido para `DECIMAL(18,2)`.
+- **Alternativas consideradas:** a mesma consulta pela API de DataFrame (`groupBy`/`agg`).
+- **Por que a escolha:** o enunciado pede SQL, a consulta fica legível para quem analisa, e o Parquet permite ler só as colunas usadas (3.468.791 bytes contra 25.881.119 do JSONL com 200 mil eventos). 200 mil: 12,1 s.
+- **Limitações e riscos:** o *inner join* descarta compra de produto fora do catálogo e omite categoria sem venda.
+- **O que mudaria em outro cenário:** se houvesse eventos sem produto correspondente, usaríamos *left join* com uma categoria desconhecida e mediríamos a perda.
 
 ## ML
-(mesmos campos)
+- **Problema:** treinar e avaliar o modelo de conversão com a configuração fixada.
+- **Escolha:** pandas e scikit-learn, com `price`, `price_ratio` e `user_bucket`; `event_type_idx` fica de fora por vazar o rótulo.
+- **Alternativas consideradas:** Spark MLlib, visto em aula, que treina em paralelo, mas não reproduz a divisão e o modelo exigidos.
+- **Por que a escolha:** o enunciado fixa `train_test_split` e `DecisionTreeClassifier` do scikit-learn. 200 mil: 5,2 s.
+- **Limitações e riscos:** treina em uma máquina, com tudo em memória. O modelo não supera a linha de base em volume maior (veja `analise.md`).
+- **O que mudaria em outro cenário:** com dados além da memória, usaríamos MLlib; com sinal real, limitaríamos a profundidade e avaliaríamos F1 e AUC.
 
 ## NLP
-(mesmos campos)
+- **Problema:** contar tokens e classificar o sentimento das reviews por léxico.
+- **Escolha:** DataFrame do Spark com uma UDF que usa `str.split()` e conta ocorrências nos dois léxicos.
+- **Alternativas consideradas:** Python puro; funções nativas do Spark (`split`), que tratam espaços de forma diferente de `str.split()`; ou um modelo treinado.
+- **Por que a escolha:** processa em paralelo e mantém exatamente a definição de token do enunciado. 50 mil reviews: 12,0 s.
+- **Limitações e riscos:** a UDF em Python é mais lenta que funções nativas e a saída é reunida no *driver*. O léxico não entende negação nem ironia.
+- **O que mudaria em outro cenário:** com texto real, treinaríamos um classificador; com volume muito alto, usaríamos *pandas UDF* ou funções nativas.
 
 ## DW
-(mesmos campos)
+- **Problema:** selecionar as 5 categorias de maior receita.
+- **Escolha:** Spark SQL com a função de janela `ROW_NUMBER` ordenada por receita decrescente e categoria.
+- **Alternativas consideradas:** ordenar em Python, que seria imediato; `RANK`, que repetiria posições em empates.
+- **Por que a escolha:** é a operação típica de consulta analítica sobre uma tabela agregada, e `ROW_NUMBER` aplica o desempate pedido.
+- **Limitações e riscos:** a entrada tem no máximo 5 linhas: o Spark custa cerca de 10 s para um problema trivial. A janela sem partição usa uma única tarefa.
+- **O que mudaria em outro cenário:** em um DW real, o ranking seria uma consulta sobre o modelo dimensional, particionada por período.
 
 ## visualização
-(mesmos campos)
+- **Problema:** calcular a participação de cada categoria e produzir gráficos.
+- **Escolha:** o estágio usa Python (`csv`, soma em `Decimal`) e grava o CSV; os PNGs são gerados no host por `scripts/graficos.py` com matplotlib. Barras horizontais para comparar categorias e etapas do funil.
+- **Alternativas consideradas:** fazer o cálculo no Spark; incluir matplotlib na imagem; usar uma ferramenta de BI como o Superset.
+- **Por que a escolha:** o estágio executa em 0,2 s para até 5 linhas, e a imagem segue as versões pedidas.
+- **Limitações e riscos:** os gráficos são estáticos e exigem um passo manual fora da imagem.
+- **O que mudaria em outro cenário:** com usuários de negócio explorando dados, usaríamos um painel de BI com filtros sobre a gold.
 
 ## pipeline integrado
-(mesmos campos)
+- **Problema:** executar os estágios a partir do diretório bruto e consolidar o resumo.
+- **Escolha:** orquestração em Python que chama a função de cada estágio, com saídas intermediárias em diretório temporário e uma única sessão Spark.
+- **Alternativas consideradas:** chamar o `run.sh` como subprocesso para cada estágio; um orquestrador como o Airflow.
+- **Por que a escolha:** reaproveita as regras sem duplicar e paga a partida do Spark uma vez: 25,4 s na amostra, contra 66,6 s somando os 9 estágios isolados.
+- **Limitações e riscos:** sem retomada: uma falha interrompe tudo. As etapas rodam em sequência.
+- **O que mudaria em outro cenário:** com agendamento, dependências e reprocessamento parcial, usaríamos um orquestrador.
 
 ## api
-(mesmos campos)
+- **Problema:** servir os resultados por HTTP, com requisições concorrentes, sem rede externa.
+- **Escolha:** `ThreadingHTTPServer` da biblioteca padrão, com uma *thread* por requisição, respostas montadas na partida e *timeout* de 10 s para clientes parados.
+- **Alternativas consideradas:** Flask ou FastAPI, que não estão em `requirements.txt`; um servidor de uma única *thread*.
+- **Por que a escolha:** não adiciona dependências, os dados são pequenos e fixos, e a partida levou 0,11 s. O teste faz 100 requisições em 20 *threads* com um cliente lento conectado.
+- **Limitações e riscos:** sem autenticação, TLS, limite de *threads* ou recarga de dados.
+- **O que mudaria em outro cenário:** exposta à internet ou com muito tráfego, usaríamos um servidor de aplicação atrás de um proxy com autenticação.
 
 ## Nuvem (AWS)
-Uma entrada para cada decisão abaixo, com os mesmos campos:
+
+A preencher nas fases 5 e 6, uma entrada com os mesmos campos para cada item:
+
 - Alternativa ao recurso bloqueado para criar o bucket
 - Definição e propósito de cada camada (`raw`, `silver`, `gold`)
 - Regras de validação da silver e tratamento dos rejeitados
