@@ -30,3 +30,7 @@ credentials
 *.key
 
 .DS_Store
+
+# Resultados locais dos estágios
+saida/
+.hypothesis/
