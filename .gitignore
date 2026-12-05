@@ -34,3 +34,6 @@ credentials
 # Resultados locais dos estágios
 saida/
 .hypothesis/
+
+# credenciais temporarias do Learner Lab (nunca versionar)
+aws-creds*.sh

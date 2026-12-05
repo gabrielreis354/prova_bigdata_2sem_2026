@@ -12,3 +12,4 @@ aws-lab/data
 .aws
 saida
 **/.hypothesis
+**/aws-creds*.sh
