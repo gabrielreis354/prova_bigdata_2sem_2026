@@ -26,18 +26,6 @@ implementados; as entradas seguintes trazem as medições.
 - **Limitações e riscos:** o pipeline na nuvem não demonstra ingestão em tempo real. O serviço gerenciado de Kafka pode não estar liberado no Learner Lab e consome crédito enquanto ligado (a confirmar em *AWS Details*). Se não houver opção viável, o Kafka fica documentado como arquitetura futura.
 - **O que mudaria em outro cenário:** com eventos gerados em tempo real e necessidade de resposta em segundos (por exemplo, acompanhar o funil ao vivo), um broker antes do `raw/` passaria a ser necessário.
 
-### Decisões de nuvem planejadas
-
-Ainda não validadas. Cada uma será detalhada na entrada correspondente abaixo.
-
-| Decisão | Escolha planejada | Alternativa | Motivo |
-|---|---|---|---|
-| Bucket S3 | Stack CloudFormation gerenciada pelo Terraform | `aws_s3_bucket` | O recurso nativo é bloqueado por SCP no Lab |
-| Camadas | `raw`, `silver` com quarentena e `gold` | Transformar direto de `raw` para as tabelas finais | Permite reprocessar e saber por que um registro foi rejeitado |
-| Tabelas gold | Receita por categoria, funil de conversão por categoria e mês e eventos com categoria | Agregar por usuário | Respondem às perguntas de faturamento e funil; a faixa de usuários é fixa em 50 |
-| Organização no Athena | Tabela de eventos na gold, sem partição e particionada por mês, com um alvo do crawler para cada | Particionar por dia | Cerca de 9,5 anos de dados dariam cerca de 3.500 partições pequenas por dia |
-| Job local e Glue | Um job só com PySpark, caminhos por argumento, compatível com Spark 3.3 | Usar `GlueContext` e simular o `awsglue` localmente | O container não tem a biblioteca do Glue |
-
 ## Ambiente de execução
 - **Problema:** construir um ambiente com Python 3.10, JDK 17 e as versões de `requirements.txt`, executável sem rede.
 - **Escolha:** imagem `python:3.10-slim-bookworm`, com `openjdk-17-jdk-headless`, `procps` (usado pelos scripts do Spark) e `pip install -r requirements.txt`. O `Dockerfile` copia o código e corrige permissão e fim de linha do `run.sh`.
@@ -136,11 +124,62 @@ Ainda não validadas. Cada uma será detalhada na entrada correspondente abaixo.
 
 ## Nuvem (AWS)
 
-A preencher nas fases 5 e 6, uma entrada com os mesmos campos para cada item:
+Código escrito e validado sem AWS (`fmt`, `validate`, execução local do job). A
+execução no Learner Lab ainda não foi feita; os custos e tempos estão em
+[`../aws-lab/nuvem.md`](../aws-lab/nuvem.md).
 
-- Alternativa ao recurso bloqueado para criar o bucket
-- Definição e propósito de cada camada (`raw`, `silver`, `gold`)
-- Regras de validação da silver e tratamento dos rejeitados
-- Escolha das tabelas gold
-- Tipo e número de workers do job
-- Organização física dos dados comparada no Athena
+### Alternativa ao bucket bloqueado
+- **Problema:** o `aws_s3_bucket` é bloqueado por SCP e o bucket precisa ser privado e removido no `destroy`.
+- **Escolha:** `aws_cloudformation_stack` com o bucket, mais um `terraform_data` que o esvazia com a AWS CLI antes de a stack ser removida.
+- **Alternativas consideradas:** criar o bucket à mão pela CLI, fora do Terraform; usar um bucket já existente no Lab.
+- **Por que a escolha:** mantém a criação e a remoção no ciclo do Terraform e declara no template o bloqueio de acesso público e a criptografia.
+- **Limitações e riscos:** o `destroy` depende da AWS CLI na máquina; a solução ainda precisa ser confirmada no Lab.
+- **O que mudaria em outro cenário:** sem a SCP, usaríamos `aws_s3_bucket` com `force_destroy`.
+
+### Camadas raw, silver e gold
+- **Problema:** partir de arquivos brutos e chegar a tabelas confiáveis para consulta.
+- **Escolha:** `raw` guarda os arquivos sem alteração (permite reprocessar); `silver` guarda Parquet tipado e validado, com quarentena; `gold` guarda tabelas prontas para perguntas de negócio.
+- **Alternativas consideradas:** transformar direto de `raw` para as tabelas finais.
+- **Por que a escolha:** separa o que chegou, o que é válido e o que responde a perguntas, e permite saber por que cada registro foi rejeitado.
+- **Limitações e riscos:** os dados são armazenados mais de uma vez.
+- **O que mudaria em outro cenário:** com cargas incrementais, as camadas teriam partição por data de chegada.
+
+### Regras da silver
+- **Problema:** impedir que registros inválidos ou duplicados cheguem à receita.
+- **Escolha:** ler tudo como texto, atribuir o primeiro motivo violado, deduplicar só entre aprovados e conferir `silver + quarentena = raw` (veja `../aws-lab/REGRAS_SILVER.md`).
+- **Alternativas consideradas:** deixar o Spark converter os tipos, transformando inválidos em nulos; descartar rejeitados sem registro.
+- **Por que a escolha:** um valor inválido fica visível com a linha original, e nenhuma linha some sem explicação.
+- **Limitações e riscos:** o job conta e persiste os dados a mais; um produto rejeitado leva junto seus eventos e reviews.
+- **O que mudaria em outro cenário:** em produção, a taxa de quarentena teria alarme e reprocessamento.
+
+### Tabelas gold
+- **Problema:** responder a faturamento e funil e comparar organizações físicas.
+- **Escolha:** `receita_por_categoria`, `funil_categoria_mes` e a tabela de eventos com categoria em duas organizações, sem `user_id`.
+- **Alternativas consideradas:** agregar por usuário.
+- **Por que a escolha:** respondem às perguntas do planejamento; a faixa de usuários é fixa em 50 e o `user_id` é dado pessoal desnecessário aqui.
+- **Limitações e riscos:** perguntas por usuário não são respondidas pela gold; os eventos são gravados duas vezes.
+- **O que mudaria em outro cenário:** em produção manteríamos só a tabela particionada.
+
+### Tipo e número de workers
+- **Problema:** processar cerca de 624 MiB de eventos gastando pouco crédito.
+- **Escolha:** 2 workers `G.1X`, sem repetição automática e com limite de 30 minutos.
+- **Alternativas consideradas:** 4 ou mais workers; `G.2X`.
+- **Por que a escolha:** é o mínimo do Glue e o volume cabe com folga; localmente 1 milhão de eventos levou 81 s em 16 núcleos.
+- **Limitações e riscos:** só um executor, portanto pouco paralelismo; o tempo no Glue ainda não foi medido.
+- **O que mudaria em outro cenário:** com 1 TB por base, a estimativa usa 50 workers `G.2X` e mais partições de *shuffle*.
+
+### Organização física no Athena
+- **Problema:** reduzir o volume lido em consultas por período.
+- **Escolha:** comparar a tabela de eventos sem partição com a particionada por mês, com um alvo do crawler para cada.
+- **Alternativas consideradas:** particionar por dia (cerca de 3.500 partições pequenas) ou comparar Parquet com CSV.
+- **Por que a escolha:** o filtro por mês é o corte natural do funil. Localmente, com 1 milhão de eventos, um mês lê 96% menos bytes de coluna.
+- **Limitações e riscos:** não ajuda consultas sobre todo o histórico; medição no Athena pendente.
+- **O que mudaria em outro cenário:** com consultas por produto ou categoria, avaliaríamos ordenação ou outra chave de partição.
+
+### Job local e Glue
+- **Problema:** avaliar a lógica sem AWS e rodar o mesmo código no Glue.
+- **Escolha:** um único script só com PySpark, caminhos por argumento e argumentos extras ignorados.
+- **Alternativas consideradas:** `GlueContext` com o `awsglue` simulado localmente.
+- **Por que a escolha:** o container não tem a biblioteca do Glue, e assim o teste local exercita o mesmo código.
+- **Limitações e riscos:** não usa *bookmarks* nem *DynamicFrames*; o teste local não valida permissões, S3 nem o Spark 3.3.
+- **O que mudaria em outro cenário:** com cargas incrementais, usaríamos *job bookmarks*.
