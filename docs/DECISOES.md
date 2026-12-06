@@ -70,7 +70,7 @@ implementados; as entradas seguintes trazem as medições.
 - **Problema:** receita por categoria, juntando eventos e produtos em Parquet.
 - **Escolha:** `read.parquet`, *views* temporárias e a agregação em SQL, com o preço convertido para `DECIMAL(18,2)`.
 - **Alternativas consideradas:** a mesma consulta pela API de DataFrame (`groupBy`/`agg`).
-- **Por que a escolha:** o enunciado pede SQL, a consulta fica legível para quem analisa, e o Parquet permite ler só as colunas usadas (3.468.791 bytes contra 25.881.119 do JSONL com 200 mil eventos). 200 mil: 12,1 s.
+- **Por que a escolha:** o enunciado pede SQL, a consulta fica legível para quem analisa, e o Parquet permite ler só as colunas usadas (3.468.791 bytes contra 25.881.119 do JSONL com 200 mil eventos). 200 mil: 12,1 s; 5 milhões: 26 s.
 - **Limitações e riscos:** o *inner join* descarta compra de produto fora do catálogo e omite categoria sem venda.
 - **O que mudaria em outro cenário:** se houvesse eventos sem produto correspondente, usaríamos *left join* com uma categoria desconhecida e mediríamos a perda.
 
@@ -78,7 +78,7 @@ implementados; as entradas seguintes trazem as medições.
 - **Problema:** treinar e avaliar o modelo de conversão com a configuração fixada.
 - **Escolha:** pandas e scikit-learn, com `price`, `price_ratio` e `user_bucket`; `event_type_idx` fica de fora por vazar o rótulo.
 - **Alternativas consideradas:** Spark MLlib, visto em aula, que treina em paralelo, mas não reproduz a divisão e o modelo exigidos.
-- **Por que a escolha:** o enunciado fixa `train_test_split` e `DecisionTreeClassifier` do scikit-learn. 200 mil: 5,2 s.
+- **Por que a escolha:** o enunciado fixa `train_test_split` e `DecisionTreeClassifier` do scikit-learn. 200 mil: 5,2 s; 5 milhões: 196 s, com pico de 2,5 GB.
 - **Limitações e riscos:** treina em uma máquina, com tudo em memória. O modelo não supera a linha de base em volume maior (veja `analise.md`).
 - **O que mudaria em outro cenário:** com dados além da memória, usaríamos MLlib; com sinal real, limitaríamos a profundidade e avaliaríamos F1 e AUC.
 
@@ -86,7 +86,7 @@ implementados; as entradas seguintes trazem as medições.
 - **Problema:** contar tokens e classificar o sentimento das reviews por léxico.
 - **Escolha:** DataFrame do Spark com uma UDF que usa `str.split()` e conta ocorrências nos dois léxicos.
 - **Alternativas consideradas:** Python puro; funções nativas do Spark (`split`), que tratam espaços de forma diferente de `str.split()`; ou um modelo treinado.
-- **Por que a escolha:** processa em paralelo e mantém exatamente a definição de token do enunciado. 50 mil reviews: 12,0 s.
+- **Por que a escolha:** processa em paralelo e mantém exatamente a definição de token do enunciado. 50 mil reviews: 12,0 s; 1,25 milhão: 39 s.
 - **Limitações e riscos:** a UDF em Python é mais lenta que funções nativas e a saída é reunida no *driver*. O léxico não entende negação nem ironia.
 - **O que mudaria em outro cenário:** com texto real, treinaríamos um classificador; com volume muito alto, usaríamos *pandas UDF* ou funções nativas.
 
@@ -146,7 +146,7 @@ execução no Learner Lab ainda não foi feita; os custos e tempos estão em
 
 ### Regras da silver
 - **Problema:** impedir que registros inválidos ou duplicados cheguem à receita.
-- **Escolha:** ler tudo como texto, atribuir o primeiro motivo violado, deduplicar só entre aprovados e conferir `silver + quarentena = raw` (veja `../aws-lab/REGRAS_SILVER.md`).
+- **Escolha:** ler tudo como texto (números entre aspas são aceitos), rejeitar ids vazios, atribuir o primeiro motivo violado, deduplicar só entre aprovados (produtos pelo id convertido) e conferir `silver + quarentena = raw`, com o raw contado antes da classificação (veja `../aws-lab/REGRAS_SILVER.md`).
 - **Alternativas consideradas:** deixar o Spark converter os tipos, transformando inválidos em nulos; descartar rejeitados sem registro.
 - **Por que a escolha:** um valor inválido fica visível com a linha original, e nenhuma linha some sem explicação.
 - **Limitações e riscos:** o job conta e persiste os dados a mais; um produto rejeitado leva junto seus eventos e reviews.
@@ -164,7 +164,7 @@ execução no Learner Lab ainda não foi feita; os custos e tempos estão em
 - **Problema:** processar cerca de 624 MiB de eventos gastando pouco crédito.
 - **Escolha:** 2 workers `G.1X`, sem repetição automática e com limite de 30 minutos.
 - **Alternativas consideradas:** 4 ou mais workers; `G.2X`.
-- **Por que a escolha:** é o mínimo do Glue e o volume cabe com folga; localmente 1 milhão de eventos levou 81 s em 16 núcleos.
+- **Por que a escolha:** é o mínimo do Glue e o volume cabe com folga; localmente 5 milhões de eventos levaram 223 s em 16 núcleos, com heap de 4 GB (com 1 GB, o padrão, faltou memória).
 - **Limitações e riscos:** só um executor, portanto pouco paralelismo; o tempo no Glue ainda não foi medido.
 - **O que mudaria em outro cenário:** com 1 TB por base, a estimativa usa 50 workers `G.2X` e mais partições de *shuffle*.
 
@@ -172,7 +172,7 @@ execução no Learner Lab ainda não foi feita; os custos e tempos estão em
 - **Problema:** reduzir o volume lido em consultas por período.
 - **Escolha:** comparar a tabela de eventos sem partição com a particionada por mês, com um alvo do crawler para cada.
 - **Alternativas consideradas:** particionar por dia (cerca de 3.500 partições pequenas) ou comparar Parquet com CSV.
-- **Por que a escolha:** o filtro por mês é o corte natural do funil. Localmente, com 1 milhão de eventos, um mês lê 96% menos bytes de coluna.
+- **Por que a escolha:** o filtro por mês é o corte natural do funil. Localmente, com 5 milhões de eventos, um mês lê 99,2% menos bytes de coluna.
 - **Limitações e riscos:** não ajuda consultas sobre todo o histórico; medição no Athena pendente.
 - **O que mudaria em outro cenário:** com consultas por produto ou categoria, avaliaríamos ordenação ou outra chave de partição.
 
@@ -183,3 +183,11 @@ execução no Learner Lab ainda não foi feita; os custos e tempos estão em
 - **Por que a escolha:** o container não tem a biblioteca do Glue, e assim o teste local exercita o mesmo código.
 - **Limitações e riscos:** não usa *bookmarks* nem *DynamicFrames*; o teste local não valida permissões, S3 nem o Spark 3.3.
 - **O que mudaria em outro cenário:** com cargas incrementais, usaríamos *job bookmarks*.
+
+### Dashboard em tempo real (evolução não implementada)
+- **Problema:** se os gráficos precisassem acompanhar os eventos ao vivo, o pipeline em lote (`raw` → `silver` → `gold` → Athena) não bastaria: o dado só aparece depois de cada execução do job.
+- **Escolha:** não implementar. O enunciado pede o estágio `stream` com consumo em fluxo (atendido com Spark Structured Streaming localmente), arquivos enviados sem alteração para `raw/` e 2 gráficos estáticos em `visualizacao.md`. Nenhum item exige atualização ao vivo.
+- **Alternativas consideradas:** Kafka (ou Kinesis) alimentando um job de streaming e um armazenamento de leitura rápida para o dashboard.
+- **Por que a escolha:** o escopo pedido é atendido em lote; a origem é um gerador de arquivos, sem produtor de eventos real; um job de streaming fica ligado 24 h e consome crédito, o que conflita com a regra de destruir os recursos logo após o uso no Learner Lab.
+- **Limitações e riscos:** o dado do Athena tem a defasagem da última execução do job; não há janelas, *watermark* nem tolerância a atraso na nuvem.
+- **O que mudaria em outro cenário:** com necessidade de resposta em segundos, a arquitetura ganharia (1) um broker antes do `raw/`, (2) um job de streaming com janelas e *watermark* gravando agregados incrementais, (3) um armazenamento de leitura rápida (por exemplo DynamoDB ou OpenSearch) consultado por uma API, com o dashboard atualizando por consulta periódica ou WebSocket. O lote continuaria existindo para o histórico e a reconciliação (arquitetura lambda).

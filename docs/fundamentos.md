@@ -18,9 +18,11 @@ o esforço.
 | Reviews | 15 | 1.250.000 |
 
 Gerar só o `events.jsonl` e o `titles.txt` em escala consumiu 199 s e um pico de
-3,3 GB de memória em um processo Python. O volume padrão ainda cabe em uma
+3,3 GB de memória em um processo Python. Gerar todos os formatos passou de
+5,6 GB e o processo foi encerrado na última etapa. O volume padrão ainda cabe em uma
 máquina, mas já pressiona um notebook com 7,6 GB. No cenário de custo do projeto,
-1 TB de eventos corresponde a cerca de 7,6 bilhões de linhas (131 bytes por
+1 TB de eventos (1.024 GB, a unidade cobrada pela AWS) corresponde a cerca de
+8,4 bilhões de linhas (130,8 bytes por
 linha), o que não cabe em uma máquina comum.
 
 **Métrica escolhida:** linhas e bytes por base, porque determinam o tempo de
@@ -51,7 +53,7 @@ decidem o formato das camadas tratadas.
 **Métrica escolhida:** cardinalidade dos campos e taxa de registros inválidos,
 porque limitam o que se pode concluir. Em 200 mil eventos gerados, a taxa é 0%:
 nenhum `event_id` duplicado, campo nulo, tipo fora do domínio ou preço não
-positivo.
+positivo. No job local com os 5 milhões, a quarentena também ficou vazia.
 
 ### Valor
 

@@ -147,9 +147,79 @@ Arquivo editável: [`img/arquitetura.excalidraw`](img/arquitetura.excalidraw).
   partições pequenas.
 - **Bucket via CloudFormation.** O `aws_s3_bucket` é bloqueado por uma SCP do
   Lab. A alternativa planejada é criar o bucket por uma stack CloudFormation
-  gerenciada pelo Terraform, esvaziando-o antes do `destroy`. **Ainda precisa
-  ser validada no Lab.**
+  gerenciada pelo Terraform, esvaziando-o antes do `destroy`. **Validada no Lab:** a
+  stack foi criada em 28 s e removida no `destroy`, sem erro.
 - **IAM.** Usa a `LabRole` por ARN; nenhuma role ou política é criada.
+
+## 5.1 Arquitetura em detalhe: o que cada tecnologia faz e por quê
+
+Esta seção explica a plataforma para quem não acompanhou o projeto. A ideia é
+simples: **os dados chegam crus, são limpos e validados, viram tabelas prontas e
+só então são consultados**. O mesmo raciocínio vale no computador (para testar a
+lógica) e na nuvem (para rodar em escala).
+
+### O caminho do dado, etapa a etapa
+
+| # | Etapa | Onde fica | Tecnologia | O que acontece | Por que assim |
+|---|---|---|---|---|---|
+| 1 | Geração | máquina local | `gerar_dados.py` (Python) | Cria eventos, produtos e reviews; em escala, 5 milhões de eventos (cerca de 938 MiB no total) | Não há fonte real; o gerador é fornecido e não é alterado |
+| 2 | Envio | `s3://<bucket>/raw/` | AWS CLI e S3 | Os arquivos sobem **sem nenhuma alteração** | Guardar o original permite reprocessar se uma regra mudar |
+| 3 | Limpeza e validação | `silver/` e `quarentena/` | Glue 4.0 (PySpark) e Parquet | Converte tipos, remove duplicatas e valida domínio e preço. O registro bom vai para `silver`; o ruim vai para `quarentena`, com o motivo | Parquet é colunar, compacto e tem tipos; a quarentena evita perder dado ruim sem explicação |
+| 4 | Conferência | logs do job | PySpark | Confere `raw = silver + quarentena` e falha se a conta não fechar | Um erro silencioso em uma junção poderia perder ou duplicar linhas sem ninguém perceber |
+| 5 | Agregação | `gold/` | Glue 4.0 (PySpark) | Gera receita por categoria, funil por categoria e mês e os eventos em duas organizações (sem partição e particionada por mês) | A gold já está pronta para o consumo, sem `user_id` |
+| 6 | Catálogo | Glue Data Catalog | Glue Crawler | Lê a gold e registra 4 tabelas, com esquema e partições | O Athena precisa do catálogo para saber o que há em cada pasta |
+| 7 | Consulta | tabelas do catálogo | Athena (SQL) | Responde as perguntas de negócio e informa os bytes lidos | Sem servidor para manter; o custo é proporcional ao que se lê |
+
+### Papel de cada tecnologia
+
+- **Docker.** Reproduz o ambiente (Python 3.10, JDK 17, PySpark) em qualquer
+  máquina e executa sem rede. Foi onde toda a lógica foi testada antes da AWS.
+- **PySpark.** Processa em paralelo. O mesmo `job.py` roda no container e no
+  Glue, o que evita ter uma versão para testar e outra para a nuvem.
+- **Terraform.** Descreve a infraestrutura em arquivos. Com um `apply` ela é criada
+  e com um `destroy` é removida, o que evita recursos esquecidos gastando crédito.
+- **S3.** Armazena as camadas. Fica separado do processamento: o Glue liga, lê,
+  escreve e desliga, e os dados continuam no S3.
+- **Parquet.** Formato colunar. Uma consulta lê só as colunas de que precisa.
+- **Glue.** Spark gerenciado, cobrado só enquanto roda (2 workers `G.1X`, 193 s
+  para 5 milhões de eventos).
+- **Crawler e Data Catalog.** Transformam pastas de arquivos em tabelas.
+- **Athena.** Consulta as tabelas por SQL. A partição por mês faz uma consulta de
+  um mês ler 217.921 bytes em vez de 28.770.326.
+
+### Ciclo de vida: de arquivo cru a informação
+
+1. **Dado bruto:** texto sem garantia, como chegou da origem (`raw`).
+2. **Dado confiável:** tipado, sem duplicatas e dentro do domínio (`silver`); o
+   que não passou fica à parte, explicado (`quarentena`).
+3. **Dado útil:** agregado e organizado para a pergunta de negócio (`gold`).
+4. **Dado descoberto:** registrado no catálogo, com esquema e partições.
+5. **Informação:** o resultado de uma consulta SQL, como a receita por
+   categoria (`casa`: 25.766.547,13), igual ao calculado localmente.
+
+### Resultado da execução no Learner Lab (06/12/2026)
+
+| Item | Resultado |
+|---|---|
+| Recursos criados e removidos | 6 (`apply` e `destroy` sem erro) |
+| Volume em `raw/` | 938,7 MiB em 7 arquivos |
+| Job com 5 milhões de eventos | `SUCCEEDED` em 193 s; `silver = raw` e quarentena vazia nas três bases |
+| Consulta de um mês no Athena | 28.770.326 bytes (sem partição) contra 217.921 (particionada) |
+
+### O que ficou de fora e por quê
+
+- **Kafka e outros serviços de streaming.** O enunciado pede o estágio `stream`
+  com consumo em fluxo, atendido com Spark Structured Streaming localmente, e pede
+  que os arquivos sejam enviados sem alteração ao `raw/`. Nada exige ingestão
+  contínua. Um serviço de streaming também fica ligado o tempo todo e consome
+  crédito, o que conflita com a regra de destruir os recursos após o uso.
+- **Dashboard em tempo real.** Os gráficos pedidos são estáticos
+  (`visualizacao.md`, gerados com matplotlib a partir do estágio `viz`). Para
+  atualizá-los ao vivo seria preciso um broker, um job de streaming com janelas,
+  um armazenamento de leitura rápida e uma API; o Athena, que consulta arquivos
+  no S3, não serve a essa função. O desenho está em `DECISOES.md`.
+- **Bônus.** O README prevê um serviço extra, apenas se o *AWS Details* do Lab
+  mostrar um ativo. Nenhum foi incluído.
 
 ## 6. Riscos
 
@@ -192,18 +262,20 @@ A preencher ao concluir: o que mudou na arquitetura em relação ao planejado e
 por quê.
 
 Parcial, após as fases locais e a preparação da nuvem sem AWS (a execução no
-Learner Lab ainda não foi feita):
+Learner Lab foi feita em 06/12/2026; os resultados estão em `aws-lab/nuvem.md`):
 
 | Item planejado | O que foi feito | Motivo da mudança |
 |---|---|---|
 | `stream` consumindo em micro-lotes | O estágio divide o arquivo em 6 partes antes de consumir | Um arquivo único seria um só micro-lote |
 | `viz` com `csv` e `decimal` | A soma usa `Decimal`; o percentual é calculado e formatado em ponto flutuante | Seguir a formatação definida no enunciado |
 | Estimativa de 624 MiB para o `events.jsonl` em escala | Confirmada: 653.947.457 bytes | Sem mudança |
-| Risco de falta de memória na geração | Eventos e títulos em escala geraram com pico de 3,3 GB | Os demais formatos em escala ainda não foram medidos |
-| Modelo abaixo da linha de base | Confirmado com 200 mil eventos (0,8127 contra 0,9008) | Os dados não têm sinal preditivo |
+| Risco de falta de memória na geração | Eventos e títulos em escala geraram com pico de 3,3 GB | Gerar todos os formatos passou de 5,6 GB e falhou no `features.parquet`, gerado à parte por `aws-lab/scripts/gerar_features.py` |
+| Modelo abaixo da linha de base | Confirmado com 200 mil eventos (0,8127 contra 0,9008) e com 5 milhões (0,8112 contra 0,9000) | Os dados não têm sinal preditivo |
 | Silver valida `product_id` inexistente nos eventos | As reviews passaram a seguir a mesma regra | Uma review sem produto não serve a nenhuma análise por produto |
-| Bucket via CloudFormation | Implementado, com um `terraform_data` que esvazia o bucket; falta confirmar no Lab | O CloudFormation não apaga bucket com objetos |
+| Bucket via CloudFormation | Implementado, com um `terraform_data` que esvazia o bucket; confirmado no Lab (`apply` e `destroy` sem erro) | O CloudFormation não apaga bucket com objetos |
 | Execução da nuvem por comandos documentados | Um script por passo, com trava de identidade e região e códigos de saída distintos para falha e falta de conexão | Internet instável e sessão do Lab com tempo limitado |
-| Comparação no Athena (meta O8: 80% menos dados lidos) | Estimativa local pelos metadados do Parquet: 96% menos com 1 milhão de eventos; Athena pendente | Só o Athena mede o volume escaneado |
+| Comparação no Athena (meta O8: 80% menos dados lidos) | Estimativa local pelos metadados do Parquet: 99,2% menos com 5 milhões de eventos; o Athena mediu 28.770.326 bytes sem partição contra 217.921 particionada (99,2% menos) | Só o Athena mede o volume escaneado |
 | API somente com os erros 404 e 405 | Erros do próprio servidor HTTP também respondem em JSON | O contrato pede respostas em JSON |
 | Desenho de arquitetura planejado | Atualizados o envio (`enviar.sh`), o crawler com 4 alvos e os scripts | Refletir o que foi implementado |
+| Job local com a configuração padrão do Spark | Com 5 milhões foi preciso reservar 4 GB de heap | Com 1 GB o job termina com `OutOfMemoryError` |
+| Conferência `silver + quarentena = raw` (O5) | O raw passou a ser contado antes da classificação, e produtos são deduplicados pelo id convertido | Uma revisão mostrou que um id escrito de duas formas duplicava eventos e receita sem a conferência notar |
