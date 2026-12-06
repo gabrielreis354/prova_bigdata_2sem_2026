@@ -16,7 +16,25 @@ gerador não produz nenhum.
 5. Linhas aprovadas são convertidas e gravadas em Parquet em `silver/<base>/`.
    Rejeitadas vão para `quarentena/<base>/`, em JSON, com `original` e `motivo`.
 6. Para cada base, o job confere `silver + quarentena = raw` e falha se a conta
-   não fechar.
+   não fechar. O total do raw é contado na leitura, **antes** da classificação,
+   para que um erro em um *join* (linha repetida ou perdida) apareça.
+
+## O que é tolerado na conversão
+
+Como a leitura é textual, o tipo escrito no JSON não importa, só o conteúdo.
+
+| Entrada | Resultado |
+|---|---|
+| número entre aspas (`"price": "10.5"`, `"user_id": "5"`) | aceito |
+| inteiro com zeros à esquerda (`"007"`) | aceito, convertido para 7 |
+| `price` com espaços nas pontas ou em notação científica (`" 10.5 "`, `"1e3"`) | aceito |
+| inteiro com espaços (`" 5 "`), com casa decimal (`5.0`) ou booleano | `tipo_invalido` |
+| `price` com vírgula decimal (`"10,5"`) | `tipo_invalido` |
+| `event_id` ou `review_id` numérico | aceito como texto |
+
+A tolerância a números entre aspas é intencional e coerente com o *parser* do
+estágio `nosql`. Espaços são aceitos no preço, mas não em campos inteiros, que são
+chaves e precisam estar bem formados.
 
 ## Eventos (`events.jsonl`)
 
@@ -24,11 +42,12 @@ gerador não produz nenhum.
 |---|---|---|
 | 1 | `linha_ilegivel` | a linha não é um objeto JSON válido |
 | 2 | `campo_nulo` | falta ou é nulo algum de `event_id`, `user_id`, `product_id`, `event_type`, `price`, `ts` |
-| 3 | `tipo_invalido` | `user_id`, `product_id` ou `ts` não é inteiro, ou `price` não é número |
-| 4 | `event_type_invalido` | `event_type` fora de `view`, `add_to_cart`, `purchase` |
-| 5 | `preco_invalido` | `price` é `NaN`, infinito, menor ou igual a zero (inclusive depois de arredondar para 2 casas) ou não cabe em `decimal(18,2)` |
-| 6 | `duplicado` | `event_id` repetido: fica a ocorrência de menor `ts` (empate: ordem do texto da linha) |
-| 7 | `produto_inexistente` | `product_id` não está na silver de produtos |
+| 3 | `id_vazio` | `event_id` vazio ou só com espaços |
+| 4 | `tipo_invalido` | `user_id`, `product_id` ou `ts` não é inteiro, ou `price` não é número |
+| 5 | `event_type_invalido` | `event_type` fora de `view`, `add_to_cart`, `purchase` |
+| 6 | `preco_invalido` | `price` é `NaN`, infinito, menor ou igual a zero (inclusive depois de arredondar para 2 casas) ou não cabe em `decimal(18,2)` |
+| 7 | `duplicado` | `event_id` repetido: fica a ocorrência de menor `ts` (empate: ordem do texto da linha) |
+| 8 | `produto_inexistente` | `product_id` não está na silver de produtos |
 
 Tipos na silver: `event_id` e `event_type` texto; `user_id`, `product_id` e `ts`
 inteiros longos; `price` `decimal(18,2)`.
@@ -40,7 +59,7 @@ inteiros longos; `price` `decimal(18,2)`.
 | 1 | `campo_nulo` | falta algum de `product_id`, `category`, `brand`, `price`, `title` |
 | 2 | `tipo_invalido` | `product_id` não é inteiro ou `price` não é número |
 | 3 | `preco_invalido` | mesma regra dos eventos |
-| 4 | `duplicado` | `product_id` repetido: fica a primeira na ordem do texto do registro |
+| 4 | `duplicado` | mesmo `product_id` depois de convertido para inteiro (`"7"` e `"007"` são o mesmo): fica a primeira na ordem do texto do registro |
 
 Tipos na silver: `product_id` inteiro longo; `price` `decimal(18,2)`; demais texto.
 
@@ -50,11 +69,12 @@ Tipos na silver: `product_id` inteiro longo; `price` `decimal(18,2)`; demais tex
 |---|---|---|
 | 1 | `linha_ilegivel` | a linha não é um objeto JSON válido |
 | 2 | `campo_nulo` | falta algum de `review_id`, `product_id`, `rating`, `text` |
-| 3 | `tipo_invalido` | `product_id` ou `rating` não é inteiro |
-| 4 | `rating_invalido` | `rating` fora de 1 a 5 |
-| 5 | `texto_vazio` | `text` vazio ou só com espaços |
-| 6 | `duplicado` | `review_id` repetido: fica a primeira na ordem do texto da linha |
-| 7 | `produto_inexistente` | `product_id` não está na silver de produtos |
+| 3 | `id_vazio` | `review_id` vazio ou só com espaços |
+| 4 | `tipo_invalido` | `product_id` ou `rating` não é inteiro |
+| 5 | `rating_invalido` | `rating` fora de 1 a 5 |
+| 6 | `texto_vazio` | `text` vazio ou só com espaços |
+| 7 | `duplicado` | `review_id` repetido: fica a primeira na ordem do texto da linha |
+| 8 | `produto_inexistente` | `product_id` não está na silver de produtos |
 
 Tipos na silver: `product_id` inteiro longo; `rating` inteiro; demais texto.
 

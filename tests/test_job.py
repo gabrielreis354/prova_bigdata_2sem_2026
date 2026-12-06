@@ -48,6 +48,8 @@ EVENTOS = {  # linha -> motivo esperado (None = aprovada)
     evento(10, price="NaN"): "preco_invalido",
     evento(1, ts=1704999999): "duplicado",
     evento(11, product_id=999): "produto_inexistente",
+    evento(12, event_id=""): "id_vazio",
+    evento(13, event_id="  "): "id_vazio",
 }
 
 
@@ -66,6 +68,7 @@ REVIEWS = {
     '{"review_id":"r4","product_id":1,"text":"x"}': "campo_nulo",
     '{"review_id":"r1","product_id":1,"rating":5,"text":"outro"}': "duplicado",
     "{quebrado": "linha_ilegivel",
+    '{"review_id":"","product_id":1,"rating":4,"text":"bem"}': "id_vazio",
     '{"review_id":"r5","product_id":999,"rating":4,"text":"bem"}': "produto_inexistente",
 }
 
@@ -138,6 +141,45 @@ def test_duas_organizacoes_da_mesma_tabela_sem_user_id(limpo, eventos):
     assert sorted(plana.columns) == sorted(particionada.columns)
     assert "user_id" not in plana.columns
     assert [p.name for p in (limpo / "gold" / "eventos_por_mes").glob("ano_mes=*")] == ["ano_mes=2024-01"]
+
+
+def test_mesmo_product_id_escrito_de_formas_diferentes_e_duplicata(tmp_path):
+    entrada, saida = tmp_path / "raw", tmp_path / "out"
+    entrada.mkdir()
+    linhas = [evento(i, product_id=7, price=10) for i in (1, 2, 3)]
+    (entrada / "events.jsonl").write_text("".join(l + "\n" for l in linhas), "utf-8")
+    pd.DataFrame([produto("7"), produto("007")]).to_parquet(entrada / "products.parquet", index=False)
+    (entrada / "reviews.jsonl").write_text(
+        '{"review_id":"r1","product_id":7,"rating":5,"text":"bem"}\n', "utf-8")
+    r = rodar(entrada, saida)
+    assert r.returncode == 0, r.stderr[-3000:]
+    assert tabela(saida, "silver/products").product_id.tolist() == [7]
+    assert [l["motivo"] for l in quarentena(saida, "products")] == ["duplicado"]
+    assert len(tabela(saida, "silver/events")) == len(linhas)
+    assert float(tabela(saida, "gold/receita_por_categoria").revenue.sum()) == 30.0
+
+
+# a classificação duplica as linhas do raw, como faria um join defeituoso
+CONFERENCIA = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import job
+from pyspark.sql import SparkSession, functions as F
+spark = SparkSession.builder.getOrCreate()
+bruto = spark.range(3).select(F.col("id").cast("string").alias("original"))
+duplicado = bruto.union(bruto).withColumn("motivo", F.lit(None).cast("string"))
+job.gravar_silver(spark, sys.argv[2], "x", bruto, duplicado, ["original"])
+"""
+
+
+def test_conferencia_compara_com_o_raw(tmp_path):
+    script = tmp_path / "conferencia.py"
+    script.write_text(CONFERENCIA, "utf-8")
+    r = subprocess.run(["spark-submit", str(script), str(JOB.parent), str(tmp_path / "out")],
+                       capture_output=True, text=True, timeout=300)
+    assert r.returncode != 0
+    # o spark-submit entrega o erro do Python no stdout
+    assert "contagem não fecha (raw=3 silver=6 quarentena=0)" in r.stdout + r.stderr
 
 
 def test_entrada_ausente_falha(tmp_path):

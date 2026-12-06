@@ -63,6 +63,10 @@ def preco_invalido(campo):
     return F.isnan(numero) | (numero <= 0) | valor.isNull() | (valor <= 0)
 
 
+def vazio(campo):
+    return F.col(campo).rlike(r"^\s*$")
+
+
 def classificar(dados, regras):
     """Anota em ``motivo`` a primeira regra violada (nulo = aprovada)."""
     motivo = F.coalesce(*[F.when(condicao, F.lit(nome)) for nome, condicao in regras])
@@ -92,13 +96,15 @@ def classificar_produtos(dados):
         ("tipo_invalido", nao_inteiro("product_id") | nao_numero("price")),
         ("preco_invalido", preco_invalido("price")),
     ]
-    return marcar_duplicados(classificar(dados, regras), "product_id", ["original"])
+    # a chave é o id convertido: "7" e "007" são o mesmo produto
+    return marcar_duplicados(classificar(dados, regras), F.col("product_id").cast("long"), ["original"])
 
 
 def classificar_eventos(dados, produtos_validos):
     regras = [
         ("linha_ilegivel", F.col("ilegivel")),
         ("campo_nulo", algum_nulo(EVENTOS)),
+        ("id_vazio", vazio("event_id")),
         ("tipo_invalido", nao_inteiro("user_id") | nao_inteiro("product_id")
          | nao_inteiro("ts") | nao_numero("price")),
         ("event_type_invalido", ~F.col("event_type").isin(*TIPOS_DE_EVENTO)),
@@ -114,9 +120,10 @@ def classificar_reviews(dados, produtos_validos):
     regras = [
         ("linha_ilegivel", F.col("ilegivel")),
         ("campo_nulo", algum_nulo(REVIEWS)),
+        ("id_vazio", vazio("review_id")),
         ("tipo_invalido", nao_inteiro("product_id") | nao_inteiro("rating")),
         ("rating_invalido", ~F.col("rating").cast("long").between(1, 5)),
-        ("texto_vazio", F.col("text").rlike(r"^\s*$")),
+        ("texto_vazio", vazio("text")),
     ]
     unicos = marcar_duplicados(classificar(dados, regras), "review_id", ["original"])
     return marcar_sem_produto(unicos, produtos_validos)
@@ -124,10 +131,10 @@ def classificar_reviews(dados, produtos_validos):
 
 # ------------------------------------------------------------------ silver ----
 
-def gravar_silver(spark, saida, base, classificados, colunas):
-    """Separa aprovados e rejeitados, grava e confere que nada sumiu."""
+def gravar_silver(spark, saida, base, bruto, classificados, colunas):
+    """Separa aprovados e rejeitados, grava e confere a conta contra o raw."""
+    total = bruto.count()  # antes da classificação: um join não altera a referência
     classificados = classificados.persist()
-    total = classificados.count()
     destino, rejeitos = f"{saida}/silver/{base}", f"{saida}/quarentena/{base}"
     classificados.filter("motivo IS NULL").select(*colunas).write.mode("overwrite").parquet(destino)
     classificados.filter("motivo IS NOT NULL").select("original", "motivo") \
@@ -138,27 +145,28 @@ def gravar_silver(spark, saida, base, classificados, colunas):
     rejeitados = spark.read.schema("original STRING, motivo STRING").json(rejeitos).count()
     print(f"{base}: raw={total} silver={aprovados} quarentena={rejeitados}")
     if aprovados + rejeitados != total:
-        raise RuntimeError(f"{base}: contagem não fecha")
+        raise RuntimeError(f"{base}: contagem não fecha (raw={total} silver={aprovados} "
+                           f"quarentena={rejeitados})")
     return silver
 
 
 def construir_silver(spark, entrada, saida):
+    bruto = ler_parquet(spark, f"{entrada}/products.parquet", PRODUTOS)
     produtos = gravar_silver(
-        spark, saida, "products",
-        classificar_produtos(ler_parquet(spark, f"{entrada}/products.parquet", PRODUTOS)),
+        spark, saida, "products", bruto, classificar_produtos(bruto),
         [F.col("product_id").cast("long").alias("product_id"), "category", "brand",
          F.col("price").cast(DINHEIRO).alias("price"), "title"],
     )
+    bruto = ler_jsonl(spark, f"{entrada}/events.jsonl", EVENTOS)
     eventos = gravar_silver(
-        spark, saida, "events",
-        classificar_eventos(ler_jsonl(spark, f"{entrada}/events.jsonl", EVENTOS), produtos),
+        spark, saida, "events", bruto, classificar_eventos(bruto, produtos),
         ["event_id", F.col("user_id").cast("long").alias("user_id"),
          F.col("product_id").cast("long").alias("product_id"), "event_type",
          F.col("price").cast(DINHEIRO).alias("price"), F.col("ts").cast("long").alias("ts")],
     )
+    bruto = ler_jsonl(spark, f"{entrada}/reviews.jsonl", REVIEWS)
     gravar_silver(
-        spark, saida, "reviews",
-        classificar_reviews(ler_jsonl(spark, f"{entrada}/reviews.jsonl", REVIEWS), produtos),
+        spark, saida, "reviews", bruto, classificar_reviews(bruto, produtos),
         ["review_id", F.col("product_id").cast("long").alias("product_id"),
          F.col("rating").cast("int").alias("rating"), "text"],
     )
