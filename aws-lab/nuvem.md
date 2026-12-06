@@ -1,8 +1,10 @@
 # Nuvem: AWS Academy Learner Lab (`us-east-1`)
 
-> **Situação:** infraestrutura, job e scripts prontos; `terraform fmt -check` e
-> `validate` aprovados; job testado localmente. **Pendente:** `terraform plan`,
-> execução no Lab, medições do Athena e evidências.
+> **Situação:** concluída em 06/12/2026. Infraestrutura, job e scripts validados
+> localmente (`terraform fmt -check` e `validate` aprovados, job testado) e
+> executados no Learner Lab: `plan` (6 a criar), `apply`, job com 200 mil e com 5
+> milhões de eventos, crawler, consultas no Athena e `destroy`, com 6 evidências
+> em `aws-lab/evidencias/`.
 
 ## 1. Reprodução
 
@@ -94,6 +96,18 @@ aws logs delete-log-group --log-group-name <nome>
 
 Os scripts imprimem data e hora. Mascare número da conta, chaves e tokens.
 
+Arquivos em `aws-lab/evidencias/`:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `evidencia01.png` a `evidencia06.png` | as 6 evidências, com o número da conta coberto por tarja preta |
+| `evidencia02b.png` | `terraform state list` e `output` às 11:23:05: complementa a evidência 2, cujo print mostra `Apply complete! 6 added` mas não a hora (o `apply` consta no console do Glue, com o job criado às 10:58:28, na evidência 4) |
+| `consultas_athena_200k.txt` e `consultas_athena_5m.txt` | saída bruta do `consultar.sh` (as 4 consultas, resultados, bytes lidos e tempo) |
+| `log_job_cloudwatch.txt` | transcrição das linhas `raw=... silver=... quarentena=...` do job (os grupos de log foram removidos depois do `destroy`) |
+
+O `terraform plan` rodou antes do `apply` (`Plan: 6 to add, 0 to change, 0 to
+destroy`); o início do print da evidência 2 mostra o final dele.
+
 ### O que foi contornado por causa do Lab
 
 | Restrição | Contorno |
@@ -103,8 +117,9 @@ Os scripts imprimem data e hora. Mascare número da conta, chaves e tokens.
 | Não é possível criar roles ou políticas | `LabRole` informada por ARN |
 | Sessão curta e credenciais temporárias | um script por passo, com retomada |
 
-A alternativa do bucket **ainda precisa ser confirmada no Lab**, assim como o
-envio do script por `aws_s3_object`.
+A alternativa do bucket e o envio do script por `aws_s3_object` **foram
+confirmados no Lab** em 06/12/2026: o `apply` criou os 6 recursos (a stack do
+bucket levou 28 s) e o `destroy` os removeu sem erro.
 
 ### Execução local medida
 
@@ -140,7 +155,7 @@ docker run --rm -v "$PWD":/app:ro mercadofacil bash -c \
 ```
 
 Os 11 testes passaram. **Limite:** o teste usa Java 17, e o Glue 4.0 usa Java 8 e
-uma distribuição própria do Spark; a confirmação final é o job em `SUCCEEDED`.
+uma distribuição própria do Spark; o job rodou em `SUCCEEDED` no Glue 4.0, com 200 mil e com 5 milhões de eventos.
 
 ## 2. Custo e dimensionamento
 
@@ -149,7 +164,17 @@ uma distribuição própria do Spark; a confirmação final é o job em `SUCCEED
 **2 workers `G.1X`** (2 DPUs), o mínimo do Glue. O volume de 5 milhões de eventos
 tem cerca de 624 MiB de JSON, muito abaixo da memória e do disco de um worker. O
 `G.1X` (4 vCPUs, 16 GB) basta; um tipo maior só gastaria crédito. Sem repetição
-automática e com limite de 30 minutos. **Tempo real no Glue: pendente.**
+automática e com limite de 30 minutos.
+
+**Medido no Lab (06/12/2026):**
+
+| Volume | Duração | DPU-segundos | Resultado |
+|---|---|---|---|
+| 200 mil eventos | 87 s | 174 | `SUCCEEDED`; silver = raw |
+| 5 milhões de eventos | 193 s (3 m 13 s) | 386 (0,107 DPU-hora) | `SUCCEEDED`; silver = raw, quarentena vazia |
+
+O Glue levou 193 s contra os 223 s do job local com 16 núcleos, e o custo da
+execução foi de cerca de US$ 0,05 (0,107 DPU-hora × 0,44).
 
 ### Cenário: 1 TB em cada base
 
@@ -182,8 +207,10 @@ Lista pública de preços da AWS para `us-east-1`, consultada em **05/12/2026**:
   particionada. Silver de produtos: 1,0 (Parquet para Parquet). Quarentena: 1% de
   eventos e reviews.
 - A razão das reviews é otimista, porque o gerador usa só 9 frases.
-- A gold cobre 36 meses. Por mês: 1.000 consultas nas tabelas agregadas e 100
-  consultas de um mês na tabela de eventos particionada.
+- A gold de 1 TB cobre 36 meses (233,6 milhões de eventos por mês); o dataset local
+  tem 115 meses porque o gerador cria um evento por minuto. Por mês: 1.000
+  consultas nas tabelas agregadas e 100 consultas de um mês na tabela de eventos
+  particionada.
 - 100 mil requisições de escrita e 500 mil de leitura no S3 por execução; 5 GB de
   log por execução, com 20 GB retidos.
 - Entrada de dados e tráfego dentro da região sem cobrança.
@@ -191,31 +218,36 @@ Lista pública de preços da AWS para `us-east-1`, consultada em **05/12/2026**:
 
 #### Tempo de processamento extrapolado
 
-O job lê 3 TB (eventos, produtos e reviews; `features` só é armazenada). Admitindo
-escala linear e 1 vCPU do Glue igual a 1 núcleo local:
+O job lê 3 TB (eventos, produtos e reviews; `features` só é armazenada). A base
+é a **execução medida no Lab**: 806,8 MB lidos (eventos e reviews em JSON e
+produtos em Parquet) em 386 DPU-segundos. Admitindo escala linear:
 
-| Cenário | Conta da vazão (16 núcleos) | Horas em 16 núcleos | DPU-horas (4 vCPUs por DPU) | Custo por execução |
-|---|---|---|---|---|
-| Base: média do teste de 5 milhões, com a partida | 806,8 MB / 223 s = 3,62 MB/s | 253,2 | 253,2 × 4 = 1.013 | 1.013 × 0,44 = **445,72** |
-| Otimista: ganho entre 1 e 5 milhões | 646,3 MB / 74 s = 8,73 MB/s | 104,9 | 104,9 × 4 = 420 | 420 × 0,44 = **184,80** |
+| Cenário | Conta | DPU-horas | Custo por execução |
+|---|---|---|---|
+| Base: a execução de 5 milhões escalada para 3 TB | 3 TB / 806,8 MB = 4.088; 386 × 4.088 / 3.600 = 438,3 | 438 | 438 × 0,44 = **192,72** |
+| Otimista: só o ganho entre 200 mil e 5 milhões | 212 DPU-s para 774,8 MB; × 4.257 / 3.600 = 250,7 | 251 | 251 × 0,44 = **110,44** |
 
-As vazões e horas são calculadas sem arredondar e exibidas com arredondamento; as
-DPU-horas são arredondadas para inteiro e o valor em dólar, para centavos. A base
-usa a medição estável. O cenário otimista depende do tempo de 1 milhão, que variou
-entre execuções, e por isso não é usado como referência.
+No 200 mil, o volume de entrada foi estimado em 32,0 MB, a partir dos tamanhos
+dos arquivos em `raw/` (eventos 24,7 MiB, reviews 5,7 MiB e produtos 138 KiB).
+O otimista desconta a partida do job, que pesa mais nas execuções pequenas (87 s
+para 200 mil, contra 193 s para 5 milhões, com 25 vezes mais dados).
+
+As DPU-horas são arredondadas para inteiro e o valor em dólar, para centavos.
+A extrapolação, que antes usava o tempo local e dava US$ 445,72 por execução,
+passou a usar a medição do Glue, que foi cerca de 2,3 vezes mais barata.
 
 Com 100 DPUs (50 workers `G.2X`, mesmo preço por DPU e o dobro de memória e disco
-por worker), a execução levaria de 4,2 a 10,1 horas. Para esse volume seria
+por worker), a execução levaria de 2,5 a 4,4 horas. Para esse volume seria
 preciso aumentar `spark.sql.shuffle.partitions` (o padrão, 200, deixaria
-partições de vários GB). A extrapolação continua grosseira: vem de uma máquina
-só, de um volume cerca de 4 mil vezes menor, e não inclui o custo do *shuffle* em
-rede.
+partições de vários GB). A extrapolação continua grosseira: vem de um volume
+cerca de 4 mil vezes menor, com 2 workers, e não inclui o custo do *shuffle* em
+rede nem o aumento de partições de saída.
 
 #### Custo mensal de ponta a ponta
 
 | Componente | Conta | US$/mês (base) |
 |---|---|---|
-| Glue ETL | 4 × 445,72 | 1.782,88 |
+| Glue ETL | 4 × 192,72 | 770,88 |
 | S3 `raw/` | 4.096 GB × 0,023 | 94,21 |
 | S3 silver | 1.298 GB × 0,023 | 29,85 |
 | S3 gold | 353 GB × 0,023 | 8,12 |
@@ -224,16 +256,23 @@ rede.
 | Crawler | 4 × 2 DPUs × 1/6 h × 0,44 | 0,59 |
 | Data Catalog | 4 tabelas, dentro da faixa grátis | 0,00 |
 | Athena, agregadas | 1.000 × 10 MB × 5,00/TB | 0,05 |
-| Athena, um mês de eventos | 100 × 1,25 GB × 5,00/TB | 0,61 |
+| Athena, um mês de eventos | 100 × 1,06 GB × 5,00/TB | 0,52 |
 | CloudWatch Logs | 4 × 5 GB × 0,50 + 20 GB × 0,03 | 10,60 |
-| **Total** | | **≈ 1.930** |
+| **Total** | | **≈ 918** |
 
-No cenário otimista o total fica em cerca de **US$ 887 por mês**. As mesmas
-100 consultas de um mês na tabela sem partição custariam cerca de US$ 22.
+No cenário otimista o total fica em cerca de **US$ 589 por mês**.
+
+**Como saíram os bytes lidos pelo Athena.** Medição de 5 milhões de eventos:
+217.921 bytes para um mês particionado (44.640 eventos, 4,88 bytes por evento) e
+28.770.326 bytes sem partição (5,75 bytes por evento do total). Escalando para
+233,6 milhões de eventos por mês e 8,41 bilhões no total: 4,88 × 233,6 milhões =
+1,06 GB por consulta particionada (100 × 1,06 GB × 5/TB = US$ 0,52); sem
+partição, 5,75 × 8,41 bilhões = 45,1 GB por consulta (100 × 45,1 GB × 5/TB =
+**US$ 22**). A escala linear ignora o rodapé fixo de cada arquivo Parquet.
 
 #### O que domina e como reduzir
 
-O **Glue** é cerca de 92% do total, seguido do armazenamento de `raw/`.
+O **Glue** é cerca de 84% do total, seguido do armazenamento de `raw/`.
 
 1. **Processar só o que chegou**, em vez de reprocessar tudo toda semana.
 2. **Receber os eventos já em formato colunar**, evitando interpretar 1 TB de JSON.
@@ -291,14 +330,37 @@ A comparação não isola só a partição. Com 200 mil eventos:
 - **Número e tamanho dos arquivos:** muitos arquivos pequenos aumentam as
   requisições e o tempo, mesmo lendo menos bytes.
 
-Nas colunas consultadas a diferença é mínima: **a partição domina o ganho**.
+Os 975.621 bytes da coluna "Particionada" são `category`, `event_type` e `price`
+de **todos** os arquivos (todos os meses); o mês lido pela consulta ocupa 217.626
+bytes. Sem partição, a consulta lê 975.582 + 76.121 (`ano_mes`) = 1.051.703
+bytes. As colunas `event_id`, `product_id` e `ts` estão na tabela, mas a consulta
+não as lê. Nas colunas consultadas a diferença entre as organizações é mínima:
+**a partição domina o ganho**.
 
 ### Medição no Athena
 
-| Consulta | Dados lidos | Tempo |
-|---|---|---|
-| Um mês, sem partição | pendente | pendente |
-| Um mês, particionada | pendente | pendente |
+Medido no Lab em 06/12/2026, pelo `consultar.sh`, sobre a gold de 5 milhões de
+eventos (as mesmas quatro consultas rodaram com 200 mil):
+
+| Consulta | 200 mil: dados lidos | 5 milhões: dados lidos | 5 milhões: tempo |
+|---|---|---|---|
+| Receita por categoria | 151 B | 148 B | 592 ms |
+| Funil por categoria | 769 B | 8.627 B | 653 ms |
+| Um mês, sem partição | 1.051.626 B | 28.770.326 B | 1.019 ms |
+| Um mês, particionada | 217.842 B | 217.921 B | 880 ms |
+
+Com 5 milhões, a consulta de um mês leu **99,2% menos** dados na tabela
+particionada (217.921 contra 28.770.326 bytes), igual à estimativa local pelos
+metadados do Parquet. Com 200 mil a redução foi de 79,3%. A tabela particionada
+lê quase o mesmo com os dois volumes, porque o mês consultado tem o mesmo número
+de eventos (um por minuto); a sem partição cresce com o volume. O resultado
+da receita por categoria foi idêntico ao do estágio `sql` local
+(`casa`: 25.766.547,13). A saída bruta está em `evidencias/consultas_athena_*.txt`.
+
+O tempo vem de uma única execução de cada consulta, sem repetição, e varia entre
+execuções (a consulta de receita levou 592 ms pelo `consultar.sh` e 469 ms no
+console, em execuções diferentes). **A conclusão se apoia nos bytes lidos, não no
+tempo.**
 
 ## 4. IAM de menor privilégio
 

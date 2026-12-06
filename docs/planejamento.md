@@ -258,11 +258,9 @@ O `terraform plan` da fase 5 pode exigir credenciais válidas do Lab.
 
 ## Revisão ao final do projeto
 
-A preencher ao concluir: o que mudou na arquitetura em relação ao planejado e
-por quê.
-
-Parcial, após as fases locais e a preparação da nuvem sem AWS (a execução no
-Learner Lab foi feita em 06/12/2026; os resultados estão em `aws-lab/nuvem.md`):
+O que mudou na arquitetura em relação ao planejado e por quê, após as fases
+locais e a execução no Learner Lab em 06/12/2026 (resultados em
+`aws-lab/nuvem.md`):
 
 | Item planejado | O que foi feito | Motivo da mudança |
 |---|---|---|
@@ -279,3 +277,7 @@ Learner Lab foi feita em 06/12/2026; os resultados estão em `aws-lab/nuvem.md`)
 | Desenho de arquitetura planejado | Atualizados o envio (`enviar.sh`), o crawler com 4 alvos e os scripts | Refletir o que foi implementado |
 | Job local com a configuração padrão do Spark | Com 5 milhões foi preciso reservar 4 GB de heap | Com 1 GB o job termina com `OutOfMemoryError` |
 | Conferência `silver + quarentena = raw` (O5) | O raw passou a ser contado antes da classificação, e produtos são deduplicados pelo id convertido | Uma revisão mostrou que um id escrito de duas formas duplicava eventos e receita sem a conferência notar |
+| Tempo do job na nuvem estimado a partir do local | No Glue, 5 milhões de eventos levaram 193 s e 386 DPU-segundos; a extrapolação para 1 TB passou a partir daí, de US$ 1.930 para cerca de US$ 918 por mês | O Glue foi mais rápido que o notebook de 16 núcleos |
+| Kafka como evolução condicional | Não usado; o dataset foi enviado ao `raw/` e a análise fica em `DECISOES.md` | O enunciado não exige ingestão contínua e um serviço de streaming consome crédito ligado |
+| Bucket via CloudFormation: validar no Lab | Validado: a stack foi criada em 28 s e removida no `destroy` | Sem mudança |
+| Comparação no Athena | Medida: um mês leu 28.770.326 bytes sem partição e 217.921 particionada (99,2% menos) | Confirma a estimativa local |

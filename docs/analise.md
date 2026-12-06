@@ -13,28 +13,29 @@ Saída do `pipeline` sobre `data/amostra/`:
 | Acurácia do modelo | 0,9444 |
 | Sentimento | 10 `neg`, 3 `neu`, 2 `pos` |
 
-## 2. Resultados em volume maior (execução local)
+## 2. Resultados em escala (execução local)
 
-Com 200 mil eventos, os 10 estágios com saída executaram no container:
+Dataset padrão, com 5 milhões de eventos, 250 mil produtos e 1,25 milhão de
+reviews:
 
 | Indicador | Valor |
 |---|---|
-| Eventos por tipo | 120.245 `view`, 59.848 `add_to_cart`, 19.907 `purchase` |
-| Ranking | `eletronicos` 20,71%, `livros` 20,02%, `esporte` 19,91%, `casa` 19,69%, `moda` 19,67% |
+| Eventos por tipo | 3.002.011 `view`, 1.497.651 `add_to_cart`, 500.338 `purchase` |
+| Produtos por categoria | 50.240 `casa`, 50.217 `eletronicos`, 49.497 `esporte`, 49.879 `livros`, 50.167 `moda` |
 | Usuários com receita | 50 |
-| Acurácia do modelo | 0,8127 |
-| Sentimento (50 mil reviews) | 16.396 `neg`, 16.853 `neu`, 16.751 `pos` |
+| Ranking de categorias | `casa` (25.766.547,13; 20,20%), `eletronicos` (25.745.953,17; 20,18%), `moda` (25.674.345,26; 20,12%), `livros` (25.315.759,77; 19,84%), `esporte` (25.076.682,32; 19,66%) |
+| Acurácia do modelo | 0,8112 |
+| Sentimento | 416.584 `neg`, 416.760 `neu`, 416.656 `pos` |
 
-Com 5 milhões de eventos, localmente: 3.002.011 `view`, 1.497.651 `add_to_cart`
-e 500.338 `purchase`, com receita para os 50 usuários.
+A receita por categoria do estágio `sql` é idêntica à da gold calculada pelo job
+sobre o mesmo volume. Os estágios `sql`, `dw`, `viz`, `ml` e `nlp` rodaram com a
+memória padrão do Spark; o job precisou de 4 GB (veja
+[`../aws-lab/nuvem.md`](../aws-lab/nuvem.md)).
 
-As categorias ficam quase empatadas em volume maior porque o gerador sorteia tudo
-de forma uniforme. A liderança de `livros` na amostra é efeito do tamanho pequeno.
+As categorias ficam quase empatadas porque o gerador sorteia tudo de forma
+uniforme. A liderança de `livros` na amostra é efeito do tamanho pequeno.
 
-**Não medidos com 5 milhões:** receita por categoria, modelo e sentimento; os
-valores desses itens são os de 200 mil.
-
-**Pendente:** resultados do Glue Job sobre o dataset em escala no Learner Lab.
+**Glue e Athena (Learner Lab, 06/12/2026):** o job com 5 milhões de eventos terminou em `SUCCEEDED` (193 s, 2 workers `G.1X`), com `silver = raw` e quarentena vazia; a receita por categoria no Athena é igual à do estágio `sql` (`casa`: 25.766.547,13). Detalhes em `aws-lab/nuvem.md`.
 
 ## 3. Qualidade do modelo
 
@@ -52,15 +53,17 @@ cerca de 10% dos eventos: um modelo precisa superar isso para ter utilidade.
 
 | Conjunto | Acurácia do modelo | Linha de base | Precisão | Recall | F1 | AUC |
 |---|---|---|---|---|---|---|
-| Amostra (teste com 18 eventos, 2 compras) | 0,9444 | 0,8889 | | | | |
+| Amostra (teste com 18 eventos, 2 compras) | 0,9444 | 0,8889 | 1,0000 | 0,5000 | 0,6667 | 0,7500 |
 | 200 mil eventos | 0,8127 | 0,9008 | 0,0964 | 0,1062 | 0,1011 | 0,4983 |
+| 5 milhões (teste com 1,5 milhão, 149.927 compras) | 0,8112 | 0,9000 | 0,0989 | 0,1097 | 0,1040 | 0,4994 |
 
 - Na amostra, a vantagem sobre a linha de base é de **um único exemplo**. Não é
   evidência de capacidade preditiva.
-- Com 200 mil eventos o modelo é **pior que a linha de base**, e a AUC de 0,50
-  equivale ao acaso.
-- A acurácia no treino é praticamente 1,0 e a árvore chega à profundidade 93: ela decora o
-  treino (*overfitting*).
+- Com 200 mil e com 5 milhões o modelo é **pior que a linha de base**, e a AUC
+  de 0,50 equivale ao acaso. Mais dados não ajudaram.
+- A acurácia no treino é praticamente 1,0 (0,9995 em 5 milhões) e a árvore chega
+  à profundidade 93 com 200 mil e 143 com 5 milhões: ela decora o treino
+  (*overfitting*).
 - A causa está nos dados: o gerador sorteia o tipo do evento sem depender de
   preço, usuário ou produto. Não há sinal para aprender.
 
@@ -75,8 +78,15 @@ Amostra (15 reviews; não há nota 5):
 | 3 | 0 | 3 | 0 |
 | 4 | 0 | 0 | 2 |
 
-Com 50 mil reviews a concordância também é total: notas 1 e 2 viram `neg`
-(16.396), nota 3 vira `neu` (16.853) e notas 4 e 5 viram `pos` (16.751).
+Com 1,25 milhão de reviews a concordância também é total:
+
+| rating | neg | neu | pos |
+|---|---|---|---|
+| 1 | 207.701 | 0 | 0 |
+| 2 | 208.883 | 0 | 0 |
+| 3 | 0 | 416.760 | 0 |
+| 4 | 0 | 0 | 208.363 |
+| 5 | 0 | 0 | 208.293 |
 
 **Isso não valida o método.** O gerador define o `rating` a partir da mesma frase
 que gera o texto, e há só 9 frases, compatíveis com o léxico.

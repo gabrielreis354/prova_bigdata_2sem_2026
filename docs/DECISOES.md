@@ -124,8 +124,8 @@ implementados; as entradas seguintes trazem as medições.
 
 ## Nuvem (AWS)
 
-Código escrito e validado sem AWS (`fmt`, `validate`, execução local do job). A
-execução no Learner Lab ainda não foi feita; os custos e tempos estão em
+Código escrito e validado sem AWS (`fmt`, `validate`, execução local do job) e
+executado no Learner Lab em 06/12/2026; os custos e tempos estão em
 [`../aws-lab/nuvem.md`](../aws-lab/nuvem.md).
 
 ### Alternativa ao bucket bloqueado
@@ -133,7 +133,7 @@ execução no Learner Lab ainda não foi feita; os custos e tempos estão em
 - **Escolha:** `aws_cloudformation_stack` com o bucket, mais um `terraform_data` que o esvazia com a AWS CLI antes de a stack ser removida.
 - **Alternativas consideradas:** criar o bucket à mão pela CLI, fora do Terraform; usar um bucket já existente no Lab.
 - **Por que a escolha:** mantém a criação e a remoção no ciclo do Terraform e declara no template o bloqueio de acesso público e a criptografia.
-- **Limitações e riscos:** o `destroy` depende da AWS CLI na máquina; a solução ainda precisa ser confirmada no Lab.
+- **Limitações e riscos:** o `destroy` depende da AWS CLI na máquina; a solução foi confirmada no Lab (`apply` e `destroy` sem erro).
 - **O que mudaria em outro cenário:** sem a SCP, usaríamos `aws_s3_bucket` com `force_destroy`.
 
 ### Camadas raw, silver e gold
@@ -165,7 +165,7 @@ execução no Learner Lab ainda não foi feita; os custos e tempos estão em
 - **Escolha:** 2 workers `G.1X`, sem repetição automática e com limite de 30 minutos.
 - **Alternativas consideradas:** 4 ou mais workers; `G.2X`.
 - **Por que a escolha:** é o mínimo do Glue e o volume cabe com folga; localmente 5 milhões de eventos levaram 223 s em 16 núcleos, com heap de 4 GB (com 1 GB, o padrão, faltou memória).
-- **Limitações e riscos:** só um executor, portanto pouco paralelismo; o tempo no Glue ainda não foi medido.
+- **Limitações e riscos:** só um executor, portanto pouco paralelismo; no Glue, 5 milhões de eventos levaram 193 s (386 DPU-segundos).
 - **O que mudaria em outro cenário:** com 1 TB por base, a estimativa usa 50 workers `G.2X` e mais partições de *shuffle*.
 
 ### Organização física no Athena
@@ -173,7 +173,7 @@ execução no Learner Lab ainda não foi feita; os custos e tempos estão em
 - **Escolha:** comparar a tabela de eventos sem partição com a particionada por mês, com um alvo do crawler para cada.
 - **Alternativas consideradas:** particionar por dia (cerca de 3.500 partições pequenas) ou comparar Parquet com CSV.
 - **Por que a escolha:** o filtro por mês é o corte natural do funil. Localmente, com 5 milhões de eventos, um mês lê 99,2% menos bytes de coluna.
-- **Limitações e riscos:** não ajuda consultas sobre todo o histórico; medição no Athena pendente.
+- **Limitações e riscos:** não ajuda consultas sobre todo o histórico; no Athena, um mês leu 217.921 bytes na tabela particionada contra 28.770.326 na sem partição (99,2% menos).
 - **O que mudaria em outro cenário:** com consultas por produto ou categoria, avaliaríamos ordenação ou outra chave de partição.
 
 ### Job local e Glue
