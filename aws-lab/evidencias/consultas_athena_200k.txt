@@ -1,0 +1,81 @@
+== 2026-12-06 11:04:08 -03 | 01_receita_por_categoria.sql
+SELECT category, revenue
+FROM receita_por_categoria
+ORDER BY category
+category | revenue
+casa | 993299.51
+eletronicos | 1044790.89
+esporte | 1004463.98
+livros | 1009828.95
+moda | 992072.50
+-----------------------------
+|     GetQueryExecution     |
++--------------+------------+
+|  bytes_lidos | tempo_ms   |
++--------------+------------+
+|  151         |  738       |
++--------------+------------+
+== 2026-12-06 11:04:16 -03 | 02_funil_por_categoria.sql
+SELECT category,
+       SUM(visualizacoes) AS visualizacoes,
+       SUM(carrinhos)     AS carrinhos,
+       SUM(compras)       AS compras,
+       SUM(receita)       AS receita
+FROM funil_categoria_mes
+GROUP BY category
+ORDER BY category
+category | visualizacoes | carrinhos | compras | receita
+casa | 23715 | 11873 | 3878 | 993299.51
+eletronicos | 24070 | 11979 | 4050 | 1044790.89
+esporte | 24665 | 12287 | 4051 | 1004463.98
+livros | 24079 | 11932 | 3996 | 1009828.95
+moda | 23716 | 11777 | 3932 | 992072.50
+-----------------------------
+|     GetQueryExecution     |
++--------------+------------+
+|  bytes_lidos | tempo_ms   |
++--------------+------------+
+|  769         |  699       |
++--------------+------------+
+== 2026-12-06 11:04:24 -03 | 03_um_mes_sem_particao.sql
+SELECT category,
+       COUNT(*) AS eventos,
+       SUM(CASE WHEN event_type = 'purchase' THEN price END) AS receita
+FROM eventos_sem_particao
+WHERE ano_mes = '2024-03'
+GROUP BY category
+ORDER BY category
+category | eventos | receita
+casa | 8899 | 219069.82
+eletronicos | 8936 | 229052.83
+esporte | 9114 | 237154.81
+livros | 8911 | 237349.10
+moda | 8780 | 215553.03
+-----------------------------
+|     GetQueryExecution     |
++--------------+------------+
+|  bytes_lidos | tempo_ms   |
++--------------+------------+
+|  1051626     |  1035      |
++--------------+------------+
+== 2026-12-06 11:04:31 -03 | 04_um_mes_particionado.sql
+SELECT category,
+       COUNT(*) AS eventos,
+       SUM(CASE WHEN event_type = 'purchase' THEN price END) AS receita
+FROM eventos_por_mes
+WHERE ano_mes = '2024-03'
+GROUP BY category
+ORDER BY category
+category | eventos | receita
+casa | 8899 | 219069.82
+eletronicos | 8936 | 229052.83
+esporte | 9114 | 237154.81
+livros | 8911 | 237349.10
+moda | 8780 | 215553.03
+-----------------------------
+|     GetQueryExecution     |
++--------------+------------+
+|  bytes_lidos | tempo_ms   |
++--------------+------------+
+|  217842      |  928       |
++--------------+------------+

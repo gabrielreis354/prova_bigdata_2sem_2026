@@ -1,0 +1,13 @@
+Transcrição das linhas "raw=..." lidas do CloudWatch (grupo /aws-glue/jobs/output)
+com `aws logs filter-log-events`, em 06/12/2026 após a execução do job.
+Não é captura de tela: os grupos de log foram removidos depois do destroy.
+
+200 mil eventos (execução das 11:00):
+products: raw=10000 silver=10000 quarentena=0
+events: raw=200000 silver=200000 quarentena=0
+reviews: raw=50000 silver=50000 quarentena=0
+
+5 milhões de eventos (execução das 11:06):
+products: raw=250000 silver=250000 quarentena=0
+events: raw=5000000 silver=5000000 quarentena=0
+reviews: raw=1250000 silver=1250000 quarentena=0
