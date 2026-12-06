@@ -1,5 +1,13 @@
 # Visualização
 
+> **Nota:** os gráficos usam a **amostra** (60 eventos e 3 das 5 categorias), por
+> decisão de projeto: assim podem ser regenerados em qualquer máquina, sem os
+> 5 milhões de eventos. Por isso a liderança de `livros` aqui é efeito do tamanho
+> pequeno e **não deve ser lida como conclusão de negócio**. Os resultados em
+> escala, com as 5 categorias (liderança de `casa`, 20,20%), estão em
+> [`analise.md`](analise.md). Os valores estão em reais apenas por convenção do
+> projeto; o enunciado não define a moeda.
+
 Gráficos gerados no host a partir das saídas dos estágios sobre a amostra:
 
 ```bash

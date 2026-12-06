@@ -1,7 +1,9 @@
 # Planejamento: plataforma de dados da MercadoFacil
 
-Documento escrito antes da implementação. Tudo o que está aqui é plano: o que
-mudar durante a execução será registrado na seção final.
+Documento escrito antes da implementação. As seções 1 a 5 e 6 a 7 são o plano; a
+seção 5.1 e a revisão final foram acrescentadas depois da execução no Learner Lab
+(06/12/2026) e descrevem o que foi feito e medido. O que mudou em relação ao plano
+está na tabela da seção final.
 
 ## 1. Problema de negócio
 
@@ -265,7 +267,7 @@ locais e a execução no Learner Lab em 06/12/2026 (resultados em
 | Item planejado | O que foi feito | Motivo da mudança |
 |---|---|---|
 | `stream` consumindo em micro-lotes | O estágio divide o arquivo em 6 partes antes de consumir | Um arquivo único seria um só micro-lote |
-| `viz` com `csv` e `decimal` | A soma usa `Decimal`; o percentual é calculado e formatado em ponto flutuante | Seguir a formatação definida no enunciado |
+| `viz` com `csv` e `decimal` | A soma usa `Decimal`; o percentual é calculado e formatado em ponto flutuante | O enunciado define o formato como `f"{x:.2f}"` sobre o valor em ponto flutuante; em empates exatos (por exemplo 0,025%), `Decimal` arredondaria diferente (0,02 contra 0,03). A soma continua em `Decimal`, onde não há esse risco |
 | Estimativa de 624 MiB para o `events.jsonl` em escala | Confirmada: 653.947.457 bytes | Sem mudança |
 | Risco de falta de memória na geração | Eventos e títulos em escala geraram com pico de 3,3 GB | Gerar todos os formatos passou de 5,6 GB e falhou no `features.parquet`, gerado à parte por `aws-lab/scripts/gerar_features.py` |
 | Modelo abaixo da linha de base | Confirmado com 200 mil eventos (0,8127 contra 0,9008) e com 5 milhões (0,8112 contra 0,9000) | Os dados não têm sinal preditivo |
@@ -279,5 +281,3 @@ locais e a execução no Learner Lab em 06/12/2026 (resultados em
 | Conferência `silver + quarentena = raw` (O5) | O raw passou a ser contado antes da classificação, e produtos são deduplicados pelo id convertido | Uma revisão mostrou que um id escrito de duas formas duplicava eventos e receita sem a conferência notar |
 | Tempo do job na nuvem estimado a partir do local | No Glue, 5 milhões de eventos levaram 193 s e 386 DPU-segundos; a extrapolação para 1 TB passou a partir daí, de US$ 1.930 para cerca de US$ 918 por mês | O Glue foi mais rápido que o notebook de 16 núcleos |
 | Kafka como evolução condicional | Não usado; o dataset foi enviado ao `raw/` e a análise fica em `DECISOES.md` | O enunciado não exige ingestão contínua e um serviço de streaming consome crédito ligado |
-| Bucket via CloudFormation: validar no Lab | Validado: a stack foi criada em 28 s e removida no `destroy` | Sem mudança |
-| Comparação no Athena | Medida: um mês leu 28.770.326 bytes sem partição e 217.921 particionada (99,2% menos) | Confirma a estimativa local |

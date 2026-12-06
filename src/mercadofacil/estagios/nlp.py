@@ -25,6 +25,9 @@ def executar(entrada, saida):
         .option("mode", "FAILFAST")
         .json(str(entrada))
     )
+    sem_texto = reviews.filter(F.col("text").isNull()).select("review_id").orderBy("review_id").first()
+    if sem_texto is not None:  # falhar antes, com o id, em vez de um erro dentro da UDF
+        raise ValueError(f"review {sem_texto.review_id} sem o campo text")
     linhas = (
         reviews.select("review_id", analise("text").alias("a"))
         .select("review_id", "a.tokens", "a.sentiment")

@@ -46,6 +46,8 @@ Respostas em JSON UTF-8, com chaves ordenadas.
 | Categoria inexistente | 404 | `{"erro": "categoria inexistente: casa"}` |
 | Método diferente de `GET` em caminho conhecido | 405 (com `Allow: GET`) | `{"erro": "método não permitido: POST"}` |
 | `Content-Length` que não é um inteiro não negativo | 400 | `{"erro": "Content-Length inválido"}` |
+| `HEAD` em caminho conhecido (é um método diferente de `GET`) | 405 (com `Allow: GET`) | cabeçalhos e `Content-Length` do JSON, sem corpo |
+| Caminho com barra final, como `/health/` | 404 | `{"erro": "caminho inexistente: /health/"}` (o caminho correto é `/health`) |
 | Requisição que o servidor HTTP não aceita (URL longa demais, versão não suportada) | 400, 414 ou 505 | `{"erro": "<mensagem>"}` |
 
 Se faltar um dos quatro arquivos ou o cabeçalho estiver errado, o comando termina

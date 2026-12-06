@@ -27,7 +27,7 @@ impediria perguntas novas.
 |---|---|---|
 | `event_id` (PK da fato) | Natural, dimensão degenerada | Já é única na origem, garante uma linha por evento e permite achar duplicatas; não há atributos que justifiquem uma dimensão |
 | `product_id` | Natural, inteiro | Estável e já presente nos eventos; evita uma etapa de troca de chaves na carga |
-| `user_id` | Natural pseudônima, inteiro | Permite agrupar por usuário sem trazer dados pessoais diretos |
+| `user_id` | Natural pseudônima, inteiro | Permite agrupar por usuário sem trazer dados pessoais diretos. Não leva *hash* (recomendado em `fundamentos.md` para produção) porque o enunciado exige `revenue_by_user` em ordem numérica de `user_id`, o que um *hash* quebraria; as tabelas de negócio da nuvem não têm `user_id` |
 | `data_key` | Inteiro `AAAAMMDD` | Calculável a partir do `ts` sem consulta à dimensão, legível e ordenável |
 | `tipo_key` | Substituta, inteiro | Domínio pequeno e fechado; a fato guarda um número em vez do texto repetido |
 
