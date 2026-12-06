@@ -102,8 +102,8 @@ Arquivos em `aws-lab/evidencias/`:
 |---|---|
 | `evidencia01.png` a `evidencia06.png` | as 6 evidências, com o número da conta coberto por tarja preta |
 | `evidencia02b.png` | `terraform state list` e `output` às 11:23:05: complementa a evidência 2, cujo print mostra `Apply complete! 6 added` mas não a hora (o `apply` consta no console do Glue, com o job criado às 10:58:28, na evidência 4) |
-| `consultas_athena_200k.txt` e `consultas_athena_5m.txt` | saída bruta do `consultar.sh` (as 4 consultas, resultados, bytes lidos e tempo) |
-| `log_job_cloudwatch.txt` | transcrição das linhas `raw=... silver=... quarentena=...` do job (os grupos de log foram removidos depois do `destroy`) |
+| `consultas_athena_200k.txt` e `consultas_athena_5m.txt` | saída do terminal do `consultar.sh`, sem edição (as 4 consultas, resultados, bytes lidos e tempo); o filtro que cobre números de conta de 12 dígitos não encontrou nenhum |
+| `log_job_cloudwatch.txt` | **não é saída bruta**: transcrição das linhas `raw=... silver=... quarentena=...` do job (os grupos de log foram removidos depois do `destroy`) |
 
 O `terraform plan` rodou antes do `apply` (`Plan: 6 to add, 0 to change, 0 to
 destroy`); o início do print da evidência 2 mostra o final dele.
